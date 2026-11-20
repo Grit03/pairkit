@@ -1,6 +1,7 @@
 import { Maximize2, PictureInPicture2 } from 'lucide-react';
 import { useRef } from 'react';
 import { CallHeader } from '../components/CallHeader';
+import { CameraToggle } from '../components/CameraToggle';
 import { ConnectionStatus } from '../components/ConnectionStatus';
 import { ControlButton } from '../components/ControlButton';
 import { DisconnectButton } from '../components/DisconnectButton';
@@ -36,7 +37,8 @@ export function VideoCall() {
       <ConnectionStatus />
       <div className="call-controls" role="toolbar" aria-label="통화 제어">
         <TrackToggle source="microphone" />
-        <TrackToggle source="camera" />
+        {/* No room for a preview in the mini window: the camera just turns on. */}
+        <CameraToggle canPreview={!isMini} />
         <ControlButton
           label={isMini ? '크게 보기' : '작게 띄우기'}
           onClick={toggleMini}
