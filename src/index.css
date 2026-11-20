@@ -697,10 +697,12 @@ input:focus-visible {
   cursor: progress;
 }
 
-/* ---------- Camera preview dialog ---------- */
-/* Discord-style video settings shown before the camera goes live. */
+/* ---------- Dialogs ---------- */
+/* Shared shell of the camera preview and the screen share picker
+   (<dialog> opened with showModal). Camera-specific parts are prefixed
+   camera-preview-, picker parts screen-picker-. */
 
-.camera-preview {
+.dialog {
   width: min(560px, calc(100% - 32px));
   max-height: calc(100% - 32px);
   overflow-y: auto;
@@ -712,25 +714,25 @@ input:focus-visible {
   box-shadow: var(--shadow);
   app-region: no-drag;
 }
-.camera-preview::backdrop {
+.dialog::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
-.camera-preview[open] {
+.dialog[open] {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
-.camera-preview-header {
+.dialog-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.camera-preview-header h2 {
+.dialog-header h2 {
   margin: 0;
   font-size: 18px;
   font-weight: 700;
 }
-.camera-preview-close {
+.dialog-icon-button {
   display: grid;
   place-items: center;
   width: 32px;
@@ -738,11 +740,11 @@ input:focus-visible {
   border-radius: 8px;
   color: var(--muted);
 }
-.camera-preview-close:hover {
+.dialog-icon-button:hover {
   background: var(--surface-3);
   color: var(--text);
 }
-.camera-preview-close svg {
+.dialog-icon-button svg {
   width: 18px;
   height: 18px;
 }
@@ -762,7 +764,7 @@ input:focus-visible {
   object-fit: cover;
   transform: scaleX(-1); /* mirrored, like the self view */
 }
-.camera-preview-spinner {
+.dialog-spinner {
   width: 28px;
   height: 28px;
   color: var(--muted);
@@ -787,19 +789,19 @@ input:focus-visible {
 .camera-preview-error p {
   margin: 0;
 }
-.camera-preview-error-actions {
+.dialog-actions {
   display: flex;
   gap: 8px;
   margin-top: 4px;
 }
-.camera-preview-error-actions button {
+.dialog-actions button {
   padding: 7px 12px;
   border-radius: 8px;
   background: var(--surface-3);
   color: var(--text);
   font-size: 13px;
 }
-.camera-preview-error-actions button:hover {
+.dialog-actions button:hover {
   background: #3a3a41;
 }
 
@@ -897,37 +899,37 @@ input:focus-visible {
   translate: 16px 0;
 }
 
-.camera-preview-footer {
+.dialog-footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
-.camera-preview-footer button {
+.dialog-footer button {
   padding: 10px 16px;
   border-radius: 10px;
   font-size: 14px;
   font-weight: 600;
   transition: background 0.15s;
 }
-.camera-preview-secondary {
+.dialog-secondary {
   background: var(--surface-3);
 }
-.camera-preview-secondary:hover {
+.dialog-secondary:hover {
   background: #3a3a41;
 }
-.camera-preview-primary {
+.dialog-primary {
   background: var(--accent);
   color: #1a120c;
 }
-.camera-preview-primary:hover:not(:disabled) {
+.dialog-primary:hover:not(:disabled) {
   background: var(--accent-hover);
 }
-.camera-preview-primary:disabled {
+.dialog-primary:disabled {
   opacity: 0.5;
   cursor: default;
 }
 @media (prefers-reduced-motion: reduce) {
-  .camera-preview-spinner {
+  .dialog-spinner {
     animation: none;
   }
 }
