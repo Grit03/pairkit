@@ -1,12 +1,32 @@
 :root {
   color-scheme: dark;
   font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --surface: #111;
-  --text: #f5f5f5;
-  --muted: #a3a3a3;
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Pretendard', Roboto,
+    sans-serif;
+  --stage: #0b0b0d;
+  --surface-1: #17171a;
+  --surface-2: #232328;
+  --surface-3: #2e2e34;
+  --border: rgb(255 255 255 / 0.08);
+  --text: #f4f4f5;
+  --muted: #a1a1aa;
   --accent: #c8875a;
+  --accent-hover: #d6976b;
   --danger: #e5484d;
+  --danger-hover: #f2555a;
+  --off-bg: rgb(229 72 77 / 0.18);
+  --off-fg: #ff7a7e;
+  --live: #3dd68c;
+  --warn: #f5b74f;
+  --glass: rgb(23 23 26 / 0.78);
+  --shadow: 0 8px 32px rgb(0 0 0 / 0.45);
+  /* Room for the window controls of a frameless (titleBarStyle: hidden) window. */
+  --titlebar-inset-left: 16px;
+  --titlebar-inset-right: 148px;
+}
+:root[data-platform='mac'] {
+  --titlebar-inset-left: 84px;
+  --titlebar-inset-right: 16px;
 }
 
 * {
@@ -18,7 +38,7 @@ body,
 #root {
   height: 100%;
   margin: 0;
-  background: var(--surface);
+  background: var(--stage);
   color: var(--text);
   overflow: hidden;
 }
@@ -28,6 +48,7 @@ body,
 body {
   app-region: drag;
   user-select: none;
+  -webkit-font-smoothing: antialiased;
 }
 button,
 input,
@@ -37,107 +58,484 @@ video {
 
 button {
   border: 0;
-  border-radius: 999px;
-  padding: 8px 14px;
-  background: #2a2a2a;
-  color: var(--text);
+  background: none;
+  color: inherit;
   font: inherit;
   cursor: pointer;
 }
-button:hover {
-  background: #3a3a3a;
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
+
+/* ---------- Lobby ---------- */
 
 .lobby {
   height: 100%;
   display: grid;
-  place-content: center;
-  gap: 12px;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(
+    circle at 50% 0%,
+    rgb(200 135 90 / 0.14),
+    transparent 60%
+  );
+}
+.lobby-card {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 28px 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface-1);
+  box-shadow: var(--shadow);
   text-align: center;
 }
-.lobby p {
-  color: var(--muted);
-  margin: 0 0 8px;
+.lobby-logo {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #1a120c;
 }
-.lobby input {
-  padding: 10px 14px;
+.lobby-card h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.lobby-card p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.lobby-field {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  font-size: 12px;
+  color: var(--muted);
+}
+.lobby-field input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  border: 1px solid #333;
-  background: #1a1a1a;
+  background: var(--stage);
   color: var(--text);
   font: inherit;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
   text-align: center;
   user-select: text;
+  app-region: no-drag;
 }
-.lobby button[type='submit'] {
+.lobby-join {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 10px;
   background: var(--accent);
+  color: #1a120c;
+  font-weight: 600;
+  transition: background 0.15s;
 }
+.lobby-join:hover {
+  background: var(--accent-hover);
+}
+.lobby-join svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Call stage ---------- */
 
 .call {
   position: relative;
   height: 100%;
+  background: var(--stage);
+}
+.call[data-idle='true'] {
+  cursor: none;
 }
 
 .remote-video {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  background: #000;
+  background: var(--stage);
   app-region: drag; /* the video itself moves the window */
 }
 
-.local-video {
-  position: absolute;
-  right: 16px;
-  bottom: 72px;
-  width: 22%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: 10px;
-  transform: scaleX(-1); /* mirror self view */
+/* Header and controls fade out together when the pointer rests. */
+.call-header,
+.call-controls {
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
 }
-
-.call-status p {
-  margin: 0 0 12px;
-}
-.call-status button {
-  pointer-events: auto;
-}
-.call-status {
-  position: absolute;
-  inset: 40% 0 auto;
-  margin: 0;
-  text-align: center;
-  color: var(--muted);
+.call[data-idle='true'] .call-header,
+.call[data-idle='true'] .call-controls {
+  opacity: 0;
   pointer-events: none;
 }
+.call[data-idle='true'] .call-header {
+  transform: translateY(-8px);
+}
+.call[data-idle='true'] .call-controls {
+  transform: translate(-50%, 8px);
+}
+
+/* ---------- Header ---------- */
+
+.call-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 var(--titlebar-inset-right) 0 var(--titlebar-inset-left);
+  background: linear-gradient(rgb(0 0 0 / 0.55), transparent);
+}
+.room-code,
+.call-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.room-code {
+  color: var(--text);
+  transition: background 0.15s;
+}
+.room-code:hover {
+  background: var(--surface-3);
+}
+.room-code-value {
+  letter-spacing: 0.06em;
+}
+.room-code svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.call-timer {
+  color: var(--text);
+  app-region: no-drag;
+}
+.call-timer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 8px var(--live);
+}
+.call-timer[data-unstable='true'] .call-timer-dot {
+  background: var(--warn);
+  box-shadow: 0 0 8px var(--warn);
+}
+
+/* ---------- Self view ---------- */
+
+.self-view {
+  position: absolute;
+  right: 20px;
+  bottom: 96px;
+  width: clamp(160px, 22%, 280px);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow);
+  app-region: no-drag;
+}
+.self-view-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* mirror self view */
+}
+.self-view[data-camera-off='true'] .self-view-video {
+  visibility: hidden;
+}
+.self-view-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.self-view-placeholder svg {
+  width: 28px;
+  height: 28px;
+}
+.self-view-label {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.55);
+  font-size: 12px;
+}
+.self-view-muted {
+  width: 12px;
+  height: 12px;
+  color: var(--off-fg);
+}
+
+/* ---------- Center status ---------- */
+
+.call-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -55%);
+  width: min(360px, calc(100% - 48px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  pointer-events: none;
+}
+.call-status-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 10px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.call-status-icon svg {
+  width: 30px;
+  height: 30px;
+}
+.call-status[data-tone='progress'] .call-status-icon svg {
+  animation: spin 1s linear infinite;
+}
+.call-status[data-tone='idle'] .call-status-icon {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+.call-status[data-tone='error'] .call-status-icon {
+  background: var(--off-bg);
+  color: var(--off-fg);
+}
+.call-status-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.call-status-description {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.call-status-action {
+  margin-top: 12px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  background: var(--surface-3);
+  font-size: 13px;
+  font-weight: 500;
+  pointer-events: auto;
+}
+.call-status-action:hover {
+  background: #3a3a41;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(255 255 255 / 0.08);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgb(255 255 255 / 0);
+  }
+}
+/* Spinners are not "connecting" feedback when the OS asks for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .call-status-icon,
+  .call-status-icon svg {
+    animation: none !important;
+  }
+}
+
+/* ---------- Control bar ---------- */
 
 .call-controls {
   position: absolute;
   left: 50%;
-  bottom: 16px;
+  bottom: 20px;
   transform: translateX(-50%);
   display: flex;
-  gap: 8px;
-  transition: opacity 0.2s;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow);
 }
-.call-controls .leave {
-  background: var(--danger);
+.call-controls-divider {
+  width: 1px;
+  height: 24px;
+  margin: 0 2px;
+  background: var(--border);
 }
 
-/* Mini (floating) mode: remote video only, controls on hover. */
-.call[data-mini='true'] .local-video {
+.control {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text);
+  transition:
+    background 0.15s,
+    color 0.15s,
+    transform 0.1s;
+}
+.control:hover {
+  background: #3a3a41;
+}
+.control:active {
+  transform: scale(0.95);
+}
+.control svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2;
+}
+.control[data-tone='off'] {
+  background: var(--off-bg);
+  color: var(--off-fg);
+}
+.control[data-tone='off']:hover {
+  background: rgb(229 72 77 / 0.28);
+}
+.control[data-tone='danger'] {
+  width: 64px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+}
+.control[data-tone='danger']:hover {
+  background: var(--danger-hover);
+}
+
+/* Tooltip above each icon button (label lives in data-tooltip). */
+.control::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  translate: -50% 4px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.12s,
+    translate 0.12s;
+}
+.control:hover::after,
+.control:focus-visible::after {
+  opacity: 1;
+  translate: -50% 0;
+  transition-delay: 0.35s;
+}
+
+/* ---------- Mini (floating) mode ---------- */
+/* Remote video only; controls appear on hover. */
+
+.call[data-mini='true'] .call-header,
+.call[data-mini='true'] .self-view,
+.call[data-mini='true'] .call-controls-divider {
   display: none;
 }
 .call[data-mini='true'] .call-controls {
-  opacity: 0;
   bottom: 8px;
-  gap: 4px;
+  gap: 6px;
+  padding: 4px;
+  opacity: 0;
 }
 .call[data-mini='true']:hover .call-controls {
   opacity: 1;
+  pointer-events: auto;
 }
-.call[data-mini='true'] button {
-  padding: 4px 8px;
-  font-size: 11px;
+.call[data-mini='true'] .control {
+  width: 32px;
+  height: 32px;
+}
+.call[data-mini='true'] .control[data-tone='danger'] {
+  width: 42px;
+}
+.call[data-mini='true'] .control svg {
+  width: 16px;
+  height: 16px;
+}
+/* No room for tooltips in a 360px window. */
+.call[data-mini='true'] .control::after {
+  display: none;
+}
+.call[data-mini='true'] .call-status {
+  gap: 2px;
+}
+.call[data-mini='true'] .call-status-icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+}
+.call[data-mini='true'] .call-status-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.call[data-mini='true'] .call-status-title {
+  font-size: 13px;
+}
+.call[data-mini='true'] .call-status-description {
+  display: none;
 }

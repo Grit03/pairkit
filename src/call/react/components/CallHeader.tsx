@@ -1,0 +1,83 @@
+import { Check, Copy } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
+import { useRoomContext } from '../RoomContext';
+
+const COPIED_FEEDBACK_MS = 1500;
+
+const formatDuration = (totalSeconds: number) => {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return hours > 0
+    ? `${hours}:${pad(minutes)}:${pad(seconds)}`
+    : `${pad(minutes)}:${pad(seconds)}`;
+};
+
+function RoomCodeBadge() {
+  const room = useRoomContext();
+  const [isCopied, setIsCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isCopied) return;
+    const timer = setTimeout(() => setIsCopied(false), COPIED_FEEDBACK_MS);
+    return () => clearTimeout(timer);
+  }, [isCopied]);
+
+  const copyRoomCode = async () => {
+    await navigator.clipboard.writeText(room.name);
+    setIsCopied(true);
+  };
+
+  return (
+    <button
+      type="button"
+      className="room-code"
+      onClick={copyRoomCode}
+      aria-label={`방 코드 ${room.name} 복사`}
+    >
+      <span className="room-code-value">{room.name}</span>
+      {isCopied ? <Check aria-hidden /> : <Copy aria-hidden />}
+    </button>
+  );
+}
+
+// Counts up from the moment the media connection first comes up.
+function CallTimer() {
+  const { connectionState } = useRemoteParticipant();
+  const isConnected = connectionState === 'connected';
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  // Adjust state during render instead of in an effect.
+  // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+  if (isConnected && startedAt === null) setStartedAt(Date.now());
+  // They left: the next person starts a new call from 00:00.
+  if (connectionState === null && startedAt !== null) setStartedAt(null);
+
+  useEffect(() => {
+    if (startedAt === null) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [startedAt]);
+
+  if (startedAt === null) return null;
+  const elapsedSeconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+  return (
+    <span className="call-timer" data-unstable={!isConnected}>
+      <span className="call-timer-dot" aria-hidden />
+      {formatDuration(elapsedSeconds)}
+    </span>
+  );
+}
+
+// Top strip: what room you're in and how long you've been talking.
+export function CallHeader() {
+  return (
+    <header className="call-header">
+      <RoomCodeBadge />
+      <CallTimer />
+    </header>
+  );
+}
