@@ -45,7 +45,9 @@ const createWindow = () => {
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     window.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
   } else {
-    window.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
+    window.loadFile(
+      path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`),
+    );
   }
 };
 
@@ -81,7 +83,12 @@ const setMiniMode = (window: BrowserWindow, isMini: boolean) => {
 // https://www.electronjs.org/docs/latest/tutorial/ipc
 ipcMain.on('set-mini-mode', (event, isMini: unknown) => {
   const window = BrowserWindow.fromWebContents(event.sender);
-  if (!window || typeof isMini !== 'boolean' || !isAppUrl(event.senderFrame?.url ?? '')) return;
+  if (
+    !window ||
+    typeof isMini !== 'boolean' ||
+    !isAppUrl(event.senderFrame?.url ?? '')
+  )
+    return;
   setMiniMode(window, isMini);
 });
 
@@ -89,9 +96,11 @@ app.whenReady().then(async () => {
   // Deny everything except camera/mic for our own page. Electron approves all
   // permission requests when no handler is set.
   // https://www.electronjs.org/docs/latest/api/session#sessetpermissionrequesthandlerhandler
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
-    callback(permission === 'media' && isAppUrl(details.requestingUrl));
-  });
+  session.defaultSession.setPermissionRequestHandler(
+    (_webContents, permission, callback, details) => {
+      callback(permission === 'media' && isAppUrl(details.requestingUrl));
+    },
+  );
 
   // macOS 10.14+ needs OS-level consent before getUserMedia works.
   // https://www.electronjs.org/docs/latest/api/system-preferences#systempreferencesaskformediaaccessmediatype-macos
