@@ -2,10 +2,12 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <!-- Security checklist #7: https://www.electronjs.org/docs/latest/tutorial/security -->
+    <!-- Security checklist #7: https://www.electronjs.org/docs/latest/tutorial/security
+         img-src data: lets the screen share picker show the JPEG thumbnails
+         the main process sends as data URLs (images only, never scripts). -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:"
     />
     <title>PairKit</title>
   </head>
