@@ -1,5 +1,6 @@
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useToast } from '../../../ui/toast';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
 import { useRoomContext } from '../RoomContext';
 
@@ -18,6 +19,7 @@ const formatDuration = (totalSeconds: number) => {
 function RoomCodeBadge() {
   const room = useRoomContext();
   const [isCopied, setIsCopied] = useState(false);
+  const showToast = useToast();
 
   useEffect(() => {
     if (!isCopied) return;
@@ -26,8 +28,15 @@ function RoomCodeBadge() {
   }, [isCopied]);
 
   const copyRoomCode = async () => {
-    await navigator.clipboard.writeText(room.name);
-    setIsCopied(true);
+    try {
+      await navigator.clipboard.writeText(room.name);
+      setIsCopied(true);
+    } catch (error) {
+      console.error('Failed to copy room code', error);
+      showToast(
+        `방 코드를 복사하지 못했어요. 직접 입력해 주세요: ${room.name}`,
+      );
+    }
   };
 
   return (
