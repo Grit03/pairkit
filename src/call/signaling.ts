@@ -3,6 +3,8 @@ export type SignalMessage = { senderId: string } & (
   | { type: 'leave' }
   | { type: 'description'; description: RTCSessionDescriptionInit }
   | { type: 'candidate'; candidate: RTCIceCandidateInit | null }
+  // "Show me at most this tall" (null = no limit), sent by the viewer.
+  | { type: 'video-request'; maxHeight: number | null }
 );
 
 export type SignalingCloseReason = 'room-full' | 'disconnected';

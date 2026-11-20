@@ -26,6 +26,9 @@ type CallContextValue = {
   };
 };
 
+// Must match MINI_SIZE.height in main.ts.
+const MINI_WINDOW_HEIGHT = 203;
+
 const CallContext = createContext<CallContextValue | null>(null);
 
 const useCall = () => {
@@ -49,7 +52,8 @@ function CallProvider({
   onLeave: () => void;
   children: ReactNode;
 }) {
-  const { localStream, remoteStream, status } = usePeerCall(roomCode);
+  const { localStream, remoteStream, status, requestRemoteMaxHeight } =
+    usePeerCall(roomCode);
   const [isMicOn, setIsMicOn] = useState(true);
   const [isCameraOn, setIsCameraOn] = useState(true);
   const [isMini, setIsMini] = useState(false);
@@ -69,7 +73,11 @@ function CallProvider({
 
   useEffect(() => {
     window.desktop.setMiniMode(isMini);
-  }, [isMini]);
+    // Ask the peer for only the pixels the mini window can show.
+    requestRemoteMaxHeight(
+      isMini ? Math.round(MINI_WINDOW_HEIGHT * window.devicePixelRatio) : null,
+    );
+  }, [isMini, requestRemoteMaxHeight]);
 
   // Restore the normal window if the call ends while floating.
   useEffect(() => () => window.desktop.setMiniMode(false), []);

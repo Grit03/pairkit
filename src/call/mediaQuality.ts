@@ -5,6 +5,7 @@
 // https://developer.mozilla.org/en-US/docs/Web/API/RTCRtpSender/setParameters
 const VIDEO_MAX_BITRATE_BPS = 4_000_000;
 const VIDEO_MAX_FRAMERATE = 30;
+const VIDEO_MIN_BITRATE_BPS = 300_000;
 const AUXILIARY_CODEC_PATTERN = /rtx|red|ulpfec|flexfec/;
 
 const isHardwareEncodable = async (mimeType: string) => {
@@ -56,14 +57,29 @@ export const preferVideoCodecs = (
 };
 
 // Must run after negotiation: encodings are empty before that.
-export const applySenderLimits = async (connection: RTCPeerConnection) => {
+// receiverMaxHeight: how tall the peer actually shows our video (null = full).
+// Sending 1080p into a 360px mini window wastes bandwidth and both CPUs.
+export const applySenderLimits = async (
+  connection: RTCPeerConnection,
+  receiverMaxHeight: number | null,
+) => {
   for (const sender of connection.getSenders()) {
     if (!sender.track) continue;
     const parameters = sender.getParameters();
     const [encoding] = parameters.encodings;
     if (!encoding) continue;
     if (sender.track.kind === 'video') {
-      encoding.maxBitrate = VIDEO_MAX_BITRATE_BPS;
+      // Same approach as MDN's setParameters example (scaleResolutionDownBy >= 1).
+      const captureHeight = sender.track.getSettings().height ?? 0;
+      const scale = receiverMaxHeight
+        ? Math.max(captureHeight / receiverMaxHeight, 1)
+        : 1;
+      encoding.scaleResolutionDownBy = scale;
+      // Bitrate needs scale with pixel count (width x height).
+      encoding.maxBitrate = Math.max(
+        Math.round(VIDEO_MAX_BITRATE_BPS / scale ** 2),
+        VIDEO_MIN_BITRATE_BPS,
+      );
       encoding.maxFramerate = VIDEO_MAX_FRAMERATE;
     } else {
       // Under congestion, keep the voice: a blurry face is fine, broken audio is not.

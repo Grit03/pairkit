@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   applySenderLimits,
   getPreferredVideoCodecs,
@@ -52,13 +52,25 @@ export const usePeerCall = (roomCode: string) => {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [status, setStatus] = useState<CallStatus>('preparing');
+  // Latest height we want the peer to send; survives peer reconnects.
+  const myMaxVideoHeightRef = useRef<number | null>(null);
+  const sendVideoRequestRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     const myId = crypto.randomUUID();
     const signaling = createSignaling(roomCode);
+    sendVideoRequestRef.current = () => {
+      if (remoteId)
+        signaling.send({
+          type: 'video-request',
+          senderId: myId,
+          maxHeight: myMaxVideoHeightRef.current,
+        });
+    };
     let stream: MediaStream | null = null;
     let peer: RTCPeerConnection | null = null;
     let remoteId: string | null = null;
+    let peerMaxVideoHeight: number | null = null;
     let isDisposed = false;
 
     // Perfect negotiation state.
@@ -72,6 +84,7 @@ export const usePeerCall = (roomCode: string) => {
       peer?.close();
       peer = null;
       remoteId = null;
+      peerMaxVideoHeight = null;
       setRemoteStream(null);
       setStatus('waiting');
     };
@@ -111,8 +124,9 @@ export const usePeerCall = (roomCode: string) => {
       connection.ontrack = ({ streams }) => setRemoteStream(streams[0]);
       connection.onconnectionstatechange = () => {
         setStatus(connection.connectionState);
-        if (connection.connectionState === 'connected')
-          applySenderLimits(connection);
+        if (connection.connectionState !== 'connected') return;
+        applySenderLimits(connection, peerMaxVideoHeight);
+        sendVideoRequestRef.current();
       };
 
       for (const track of localStream.getTracks())
@@ -137,6 +151,12 @@ export const usePeerCall = (roomCode: string) => {
       }
       if (message.senderId !== remoteId || !peer) return;
       if (message.type === 'leave') return closePeer();
+      if (message.type === 'video-request') {
+        peerMaxVideoHeight = message.maxHeight;
+        if (peer.connectionState === 'connected')
+          applySenderLimits(peer, peerMaxVideoHeight);
+        return;
+      }
 
       const connection = peer;
       try {
@@ -211,5 +231,10 @@ export const usePeerCall = (roomCode: string) => {
     };
   }, [roomCode]);
 
-  return { localStream, remoteStream, status };
+  const requestRemoteMaxHeight = useCallback((maxHeight: number | null) => {
+    myMaxVideoHeightRef.current = maxHeight;
+    sendVideoRequestRef.current();
+  }, []);
+
+  return { localStream, remoteStream, status, requestRemoteMaxHeight };
 };
