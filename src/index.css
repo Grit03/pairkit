@@ -97,6 +97,12 @@ button:hover {
   transform: scaleX(-1); /* mirror self view */
 }
 
+.call-status p {
+  margin: 0 0 12px;
+}
+.call-status button {
+  pointer-events: auto;
+}
 .call-status {
   position: absolute;
   inset: 40% 0 auto;

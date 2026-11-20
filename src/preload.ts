@@ -4,6 +4,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 // https://www.electronjs.org/docs/latest/tutorial/ipc
 const desktopApi = {
   setMiniMode: (isMini: boolean) => ipcRenderer.send('set-mini-mode', isMini),
+  openMediaSettings: () => ipcRenderer.send('open-media-settings'),
 };
 
 contextBridge.exposeInMainWorld('desktop', desktopApi);

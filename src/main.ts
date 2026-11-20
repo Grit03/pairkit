@@ -4,6 +4,7 @@ import {
   ipcMain,
   screen,
   session,
+  shell,
   systemPreferences,
   type Rectangle,
 } from 'electron';
@@ -90,6 +91,21 @@ ipcMain.on('set-mini-mode', (event, isMini: unknown) => {
   )
     return;
   setMiniMode(window, isMini);
+});
+
+// A denied camera/mic can only be re-enabled in OS settings.
+// https://www.electronjs.org/docs/latest/api/system-preferences#systempreferencesaskformediaaccessmediatype-macos
+// https://www.electronjs.org/docs/latest/api/shell#shellopenexternalurl-options
+const MEDIA_SETTINGS_URLS: Partial<Record<NodeJS.Platform, string>> = {
+  darwin:
+    'x-apple.systempreferences:com.apple.preference.security?Privacy_Camera',
+  win32: 'ms-settings:privacy-webcam',
+};
+
+ipcMain.on('open-media-settings', (event) => {
+  const settingsUrl = MEDIA_SETTINGS_URLS[process.platform];
+  if (settingsUrl && isAppUrl(event.senderFrame?.url ?? ''))
+    shell.openExternal(settingsUrl);
 });
 
 app.whenReady().then(async () => {

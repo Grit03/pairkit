@@ -158,7 +158,17 @@ const STATUS_LABELS: Partial<Record<CallStatus, string>> = {
 function Status() {
   const { state } = useCall();
   const label = STATUS_LABELS[state.status];
-  return label ? <p className="call-status">{label}</p> : null;
+  if (!label) return null;
+  return (
+    <div className="call-status">
+      <p>{label}</p>
+      {state.status === 'error' ? (
+        <button onClick={window.desktop.openMediaSettings}>
+          권한 설정 열기
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
 function Controls() {

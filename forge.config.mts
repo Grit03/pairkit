@@ -10,6 +10,18 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    // Re-sign after packaging edits Info.plist; macOS silently refuses the
+    // camera prompt for an app whose signature no longer matches.
+    // https://www.electronforge.io/guides/code-signing/code-signing-macos
+    // ponytail: '-' is an ad-hoc signature, fine on this Mac only. Hardened
+    // Runtime is off because ad-hoc code has no Team ID, so library validation
+    // would refuse to load Electron Framework. Use a Developer ID identity with
+    // hardenedRuntime on (+ notarization) before distributing.
+    osxSign: {
+      identity: '-',
+      identityValidation: false,
+      optionsForFile: () => ({ hardenedRuntime: false }),
+    },
     // macOS shows these strings in the camera/mic consent prompt.
     // https://www.electronjs.org/docs/latest/api/system-preferences#systempreferencesaskformediaaccessmediatype-macos
     extendInfo: {
