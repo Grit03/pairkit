@@ -90,22 +90,55 @@ ipcMain.handle('set-mini-mode', (event, isMini: unknown) => {
   setMiniMode(window, isMini);
 });
 
-// A denied camera/mic can only be re-enabled in OS settings.
-// https://www.electronjs.org/docs/latest/api/system-preferences#systempreferencesaskformediaaccessmediatype-macos
-// https://www.electronjs.org/docs/latest/api/shell#shellopenexternalurl-options
-const MEDIA_SETTINGS_URLS: Partial<Record<NodeJS.Platform, string>> = {
-  darwin:
-    'x-apple.systempreferences:com.apple.preference.security?Privacy_Camera',
-  win32: 'ms-settings:privacy-webcam',
-};
+type MediaSource = 'camera' | 'microphone';
+const isMediaSource = (value: unknown): value is MediaSource =>
+  value === 'camera' || value === 'microphone';
 
-ipcMain.on('open-media-settings', (event) => {
-  const settingsUrl = MEDIA_SETTINGS_URLS[process.platform];
-  if (settingsUrl && isAppUrl(event.senderFrame?.url ?? ''))
-    shell.openExternal(settingsUrl);
+// Asked when the user turns the camera or mic on, not at launch: joining a
+// room needs neither. macOS shows its consent prompt only the first time.
+// Checked before getUserMedia because on macOS a denied app can still get a
+// "live" camera track that never delivers a frame (a black preview).
+// https://www.electronjs.org/docs/latest/api/system-preferences#systempreferencesgetmediaaccessstatusmediatype-windows-macos
+// https://www.electronjs.org/docs/latest/api/system-preferences#systempreferencesaskformediaaccessmediatype-macos
+ipcMain.handle('request-media-access', async (event, source: unknown) => {
+  if (!isAppUrl(event.senderFrame?.url ?? '') || !isMediaSource(source))
+    throw new Error('Rejected request-media-access request');
+  if (process.platform === 'darwin') {
+    const status = systemPreferences.getMediaAccessStatus(source);
+    if (status === 'not-determined')
+      return systemPreferences.askForMediaAccess(source);
+    return status !== 'denied' && status !== 'restricted';
+  }
+  // Windows can report a denial but has no prompt; elsewhere getUserMedia decides.
+  if (process.platform === 'win32')
+    return systemPreferences.getMediaAccessStatus(source) !== 'denied';
+  return true;
 });
 
-app.whenReady().then(async () => {
+// A denied camera/mic can only be re-enabled in OS settings.
+// https://www.electronjs.org/docs/latest/api/shell#shellopenexternalurl-options
+const MEDIA_SETTINGS_URLS: Partial<
+  Record<NodeJS.Platform, Record<MediaSource, string>>
+> = {
+  darwin: {
+    camera:
+      'x-apple.systempreferences:com.apple.preference.security?Privacy_Camera',
+    microphone:
+      'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
+  },
+  win32: {
+    camera: 'ms-settings:privacy-webcam',
+    microphone: 'ms-settings:privacy-microphone',
+  },
+};
+
+ipcMain.on('open-media-settings', (event, source: unknown) => {
+  if (!isMediaSource(source) || !isAppUrl(event.senderFrame?.url ?? '')) return;
+  const settingsUrl = MEDIA_SETTINGS_URLS[process.platform]?.[source];
+  if (settingsUrl) shell.openExternal(settingsUrl);
+});
+
+app.whenReady().then(() => {
   // Deny everything except camera/mic and clipboard writes (room code copy,
   // navigator.clipboard.writeText) for our own page. Electron approves all
   // permission requests when no handler is set.
@@ -118,15 +151,6 @@ app.whenReady().then(async () => {
       );
     },
   );
-
-  // macOS 10.14+ needs OS-level consent before getUserMedia works.
-  // https://www.electronjs.org/docs/latest/api/system-preferences#systempreferencesaskformediaaccessmediatype-macos
-  if (process.platform === 'darwin') {
-    await Promise.all([
-      systemPreferences.askForMediaAccess('camera'),
-      systemPreferences.askForMediaAccess('microphone'),
-    ]);
-  }
 
   createWindow();
   // In development a second window opens so two peers can call each other on

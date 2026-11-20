@@ -56,7 +56,8 @@ export const preferVideoCodecs = (
   codecs: RTCRtpCodec[],
 ) => {
   for (const transceiver of connection.getTransceivers()) {
-    if (transceiver.sender.track?.kind === 'video')
+    // The receiver track always exists, even before we send any video.
+    if (transceiver.receiver.track.kind === 'video')
       transceiver.setCodecPreferences(codecs);
   }
 };

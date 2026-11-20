@@ -27,12 +27,12 @@ export type PeerSignal = Extract<
 >;
 
 type PeerConnectionOptions = {
-  localStream: MediaStream;
+  localTracks: MediaStreamTrack[];
   videoCodecs: RTCRtpCodec[];
   // Perfect negotiation needs exactly one side to yield on offer collisions.
   isPolite: boolean;
   sendSignal: (signal: PeerSignal) => void;
-  onRemoteStream: (stream: MediaStream) => void;
+  onRemoteTrack: (track: MediaStreamTrack) => void;
   onStateChange: (state: RTCPeerConnectionState) => void;
 };
 
@@ -43,37 +43,46 @@ export class PeerConnection {
   readonly #connection = new RTCPeerConnection({ iceServers: ICE_SERVERS });
   readonly #isPolite: boolean;
   readonly #sendSignal: (signal: PeerSignal) => void;
+  readonly #videoCodecs: RTCRtpCodec[];
   #isMakingOffer = false;
   #isIgnoringOffer = false;
   #isSettingRemoteAnswerPending = false;
   #outgoingVideoMaxHeight: number | null = null;
 
   constructor({
-    localStream,
+    localTracks,
     videoCodecs,
     isPolite,
     sendSignal,
-    onRemoteStream,
+    onRemoteTrack,
     onStateChange,
   }: PeerConnectionOptions) {
     this.#isPolite = isPolite;
     this.#sendSignal = sendSignal;
+    this.#videoCodecs = videoCodecs;
 
     const connection = this.#connection;
     connection.onnegotiationneeded = () => this.#offer();
     connection.onicecandidate = ({ candidate }) =>
       sendSignal({ type: 'candidate', candidate: candidate?.toJSON() ?? null });
-    connection.ontrack = ({ streams }) => onRemoteStream(streams[0]);
+    connection.ontrack = ({ track }) => onRemoteTrack(track);
     connection.onconnectionstatechange = () => {
       if (this.isConnected)
         applySenderLimits(connection, this.#outgoingVideoMaxHeight);
       onStateChange(connection.connectionState);
     };
 
-    for (const track of localStream.getTracks())
-      connection.addTrack(track, localStream);
-    // Before the first offer, which onnegotiationneeded creates.
-    preferVideoCodecs(connection, videoCodecs);
+    // A track turned on mid-call renegotiates; its new sender needs limits too.
+    connection.onsignalingstatechange = () => {
+      if (connection.signalingState === 'stable' && this.isConnected)
+        applySenderLimits(connection, this.#outgoingVideoMaxHeight);
+    };
+
+    // Both sides open the same pre-agreed channel, so the connection comes up
+    // (and negotiation starts) even while neither camera nor mic is on.
+    // https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/createDataChannel#negotiated
+    connection.createDataChannel('pairkit', { negotiated: true, id: 0 });
+    for (const track of localTracks) this.setLocalTrack(track);
   }
 
   get isConnected() {
@@ -94,6 +103,30 @@ export class PeerConnection {
   limitOutgoingVideo(maxHeight: number | null) {
     this.#outgoingVideoMaxHeight = maxHeight;
     if (this.isConnected) applySenderLimits(this.#connection, maxHeight);
+  }
+
+  // A new device for an existing sender is swapped in place (no renegotiation).
+  // Otherwise addTrack reuses the receive-only transceiver their track
+  // created, if any, so turning a camera on never adds a second video line.
+  // https://developer.mozilla.org/en-US/docs/Web/API/RTCRtpSender/replaceTrack
+  setLocalTrack(track: MediaStreamTrack) {
+    const connection = this.#connection;
+    const sender = connection
+      .getSenders()
+      .find((current) => current.track?.kind === track.kind);
+    if (sender) {
+      sender
+        .replaceTrack(track)
+        .then(() => {
+          if (this.isConnected)
+            applySenderLimits(connection, this.#outgoingVideoMaxHeight);
+        })
+        .catch(console.error);
+      return;
+    }
+    connection.addTrack(track);
+    // Before the offer that onnegotiationneeded creates for this track.
+    preferVideoCodecs(connection, this.#videoCodecs);
   }
 
   close() {

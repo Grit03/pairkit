@@ -1,0 +1,68 @@
+import type { TrackSource } from '../core/LocalParticipant';
+import { createLocalTrack, MediaDeviceError } from '../core/localTracks';
+
+// Checks the OS permission first (macOS asks here, the first time), then
+// opens the device. Called when the user turns a device on, never at join.
+export const acquireTrack = async (source: TrackSource, deviceId?: string) => {
+  const isAllowed = await window.desktop.requestMediaAccess(source);
+  if (!isAllowed) throw new MediaDeviceError(source, 'permission-denied');
+  return createLocalTrack(source, deviceId);
+};
+
+const SOURCE_NAMES: Record<TrackSource, string> = {
+  camera: '카메라',
+  microphone: '마이크',
+};
+
+export const isPermissionDenied = (error: unknown) =>
+  error instanceof MediaDeviceError && error.kind === 'permission-denied';
+
+export const getMediaErrorMessage = (source: TrackSource, error: unknown) => {
+  const name = SOURCE_NAMES[source];
+  const kind = error instanceof MediaDeviceError ? error.kind : 'unknown';
+  switch (kind) {
+    case 'permission-denied':
+      return `${name} 권한이 꺼져 있어요. 시스템 설정에서 PairKit을 허용해 주세요.`;
+    case 'device-not-found':
+      return `연결된 ${name}를 찾지 못했어요.`;
+    case 'device-in-use':
+      return `다른 앱이 ${name}를 쓰고 있어요. 그 앱을 닫고 다시 시도해 주세요.`;
+    default:
+      return `${name}를 켜지 못했어요.`;
+  }
+};
+
+// Per-device camera settings, like Discord's video settings. Storage can be
+// unavailable (blocked or cleared): then the defaults apply.
+const CAMERA_DEVICE_KEY = 'pairkit:camera-device-id';
+const ALWAYS_PREVIEW_KEY = 'pairkit:always-preview-camera';
+
+const readSetting = (key: string) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const writeSetting = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Not remembered this time; the setting still applies to this call.
+  }
+};
+
+export const loadCameraDeviceId = () =>
+  readSetting(CAMERA_DEVICE_KEY) ?? undefined;
+
+export const saveCameraDeviceId = (deviceId: string | undefined) => {
+  if (deviceId) writeSetting(CAMERA_DEVICE_KEY, deviceId);
+};
+
+// On by default: the preview is the point of the camera button.
+export const loadAlwaysPreviewCamera = () =>
+  readSetting(ALWAYS_PREVIEW_KEY) !== 'false';
+
+export const saveAlwaysPreviewCamera = (alwaysPreview: boolean) =>
+  writeSetting(ALWAYS_PREVIEW_KEY, String(alwaysPreview));

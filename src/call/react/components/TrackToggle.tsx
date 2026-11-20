@@ -21,8 +21,14 @@ const TRACKS: Record<
   },
 };
 
+type TrackToggleProps = {
+  source: TrackSource;
+  // Replaces the default turn-on, e.g. to show a camera preview first.
+  onTurnOn?: () => void;
+};
+
 // Mirrors LiveKit's <TrackToggle source={...} />.
-export function TrackToggle({ source }: { source: TrackSource }) {
+export function TrackToggle({ source, onTurnOn }: TrackToggleProps) {
   const { enabled, buttonProps } = useTrackToggle({ source });
   const track = TRACKS[source];
   const Icon = enabled ? track.on : track.off;
@@ -30,6 +36,7 @@ export function TrackToggle({ source }: { source: TrackSource }) {
   return (
     <ControlButton
       {...buttonProps}
+      onClick={!enabled && onTurnOn ? onTurnOn : buttonProps.onClick}
       label={enabled ? track.turnOff : track.turnOn}
       tone={enabled ? 'default' : 'off'}
     >

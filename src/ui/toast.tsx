@@ -10,13 +10,21 @@ import {
 
 type ToastVariant = 'error' | 'success';
 
+// One follow-up the user can take right from the notice (e.g. open settings).
+type ToastAction = { label: string; onClick: () => void };
+
 type Toast = {
   id: number;
   message: string;
   variant: ToastVariant;
+  action?: ToastAction;
 };
 
-type ShowToast = (message: string, variant?: ToastVariant) => void;
+type ShowToast = (
+  message: string,
+  variant?: ToastVariant,
+  action?: ToastAction,
+) => void;
 
 const TOAST_DURATION_MS = 4000;
 const MAX_VISIBLE_TOASTS = 3;
@@ -34,14 +42,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
 
-  const showToast = useCallback<ShowToast>((message, variant = 'error') => {
-    setToasts((current) => {
-      // The same notice twice in a row (double click) stays a single toast.
-      if (current.some((toast) => toast.message === message)) return current;
-      const toast = { id: nextToastId++, message, variant };
-      return [...current, toast].slice(-MAX_VISIBLE_TOASTS);
-    });
-  }, []);
+  const showToast = useCallback<ShowToast>(
+    (message, variant = 'error', action) => {
+      setToasts((current) => {
+        // The same notice twice in a row (double click) stays a single toast.
+        if (current.some((toast) => toast.message === message)) return current;
+        const toast = { id: nextToastId++, message, variant, action };
+        return [...current, toast].slice(-MAX_VISIBLE_TOASTS);
+      });
+    },
+    [],
+  );
 
   return (
     <ToastContext.Provider value={showToast}>
@@ -84,6 +95,18 @@ function ToastItem({
     >
       <Icon className="toast-icon" aria-hidden />
       <span className="toast-message">{toast.message}</span>
+      {toast.action ? (
+        <button
+          type="button"
+          className="toast-action"
+          onClick={() => {
+            toast.action?.onClick();
+            onDismiss(toast.id);
+          }}
+        >
+          {toast.action.label}
+        </button>
+      ) : null}
       <button
         type="button"
         className="toast-close"
