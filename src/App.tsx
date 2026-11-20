@@ -1,5 +1,7 @@
-import { useCallback, useState, type FormEvent } from 'react';
-import { Call } from './call/Call';
+import { useState, type FormEvent } from 'react';
+import type { DisconnectReason } from './call/core/Room';
+import { CallRoom } from './call/react/components/CallRoom';
+import { VideoCall } from './call/react/prefabs/VideoCall';
 
 const createRoomCode = () => crypto.randomUUID().slice(0, 6);
 
@@ -30,16 +32,17 @@ function Lobby({ onJoin }: { onJoin: (roomCode: string) => void }) {
 
 export function App() {
   const [roomCode, setRoomCode] = useState<string | null>(null);
-  const leaveRoom = useCallback(() => setRoomCode(null), []);
 
   if (!roomCode) return <Lobby onJoin={setRoomCode} />;
 
+  // Other reasons (room full, no camera...) keep the call screen up to explain.
+  const handleDisconnected = (reason: DisconnectReason) => {
+    if (reason === 'client-initiated') setRoomCode(null);
+  };
+
   return (
-    <Call.Provider roomCode={roomCode} onLeave={leaveRoom}>
-      <Call.RemoteVideo />
-      <Call.LocalVideo />
-      <Call.Status />
-      <Call.Controls />
-    </Call.Provider>
+    <CallRoom roomCode={roomCode} onDisconnected={handleDisconnected}>
+      <VideoCall />
+    </CallRoom>
   );
 }

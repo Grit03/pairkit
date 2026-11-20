@@ -65,7 +65,12 @@ const config: ForgeConfig = {
     new FusesPlugin({
       version: FuseVersion.V1,
       [FuseV1Options.RunAsNode]: false,
-      [FuseV1Options.EnableCookieEncryption]: true,
+      // Off while builds are only ad-hoc signed: on macOS this fuse needs the
+      // Keychain, which re-prompts for every new signature and blocks all of
+      // the app's networking until answered. CoffeeChat stores no cookies.
+      // https://www.electronjs.org/docs/latest/tutorial/fuses#cookieencryption
+      // ponytail: turn back on together with Developer ID signing.
+      [FuseV1Options.EnableCookieEncryption]: false,
       [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
       [FuseV1Options.EnableNodeCliInspectArguments]: false,
       [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,

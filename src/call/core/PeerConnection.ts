@@ -26,7 +26,7 @@ export type PeerSignal = Extract<
   { type: 'description' | 'candidate' }
 >;
 
-type PeerOptions = {
+type PeerConnectionOptions = {
   localStream: MediaStream;
   videoCodecs: RTCRtpCodec[];
   // Perfect negotiation needs exactly one side to yield on offer collisions.
@@ -39,7 +39,7 @@ type PeerOptions = {
 // One media connection to the other participant, negotiated with the
 // "perfect negotiation" pattern so either side may (re)offer at any time.
 // https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Perfect_negotiation
-export class Peer {
+export class PeerConnection {
   readonly #connection = new RTCPeerConnection({ iceServers: ICE_SERVERS });
   readonly #isPolite: boolean;
   readonly #sendSignal: (signal: PeerSignal) => void;
@@ -55,7 +55,7 @@ export class Peer {
     sendSignal,
     onRemoteStream,
     onStateChange,
-  }: PeerOptions) {
+  }: PeerConnectionOptions) {
     this.#isPolite = isPolite;
     this.#sendSignal = sendSignal;
 

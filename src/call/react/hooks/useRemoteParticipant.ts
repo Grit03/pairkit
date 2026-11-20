@@ -1,0 +1,27 @@
+import { RoomEvent } from '../../core/Room';
+import { useRoomState } from './internal/useRoomState';
+
+const REMOTE_PARTICIPANT_EVENTS = [
+  RoomEvent.ParticipantConnected,
+  RoomEvent.ParticipantDisconnected,
+  RoomEvent.TrackSubscribed,
+  RoomEvent.MediaConnectionStateChanged,
+] as const;
+
+// The other person, or null while waiting for them (1:1 room).
+export const useRemoteParticipant = () => {
+  const remoteParticipant = useRoomState(
+    REMOTE_PARTICIPANT_EVENTS,
+    (room) => room.remoteParticipant,
+  );
+  const stream = useRoomState(
+    REMOTE_PARTICIPANT_EVENTS,
+    (room) => room.remoteParticipant?.stream ?? null,
+  );
+  const connectionState = useRoomState(
+    REMOTE_PARTICIPANT_EVENTS,
+    (room) => room.remoteParticipant?.connectionState ?? null,
+  );
+
+  return { remoteParticipant, stream, connectionState };
+};

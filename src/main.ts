@@ -80,8 +80,7 @@ const setMiniMode = (window: BrowserWindow, isMini: boolean) => {
   if (normalBounds) window.setBounds(normalBounds);
 };
 
-// IPC pattern 2 (renderer -> main, two-way): replies with the resulting
-// content size so the renderer never hardcodes the mini window size.
+// IPC pattern 2 (renderer -> main, two-way): the renderer awaits the resize.
 // https://www.electronjs.org/docs/latest/tutorial/ipc
 ipcMain.handle('set-mini-mode', (event, isMini: unknown) => {
   const window = BrowserWindow.fromWebContents(event.sender);
@@ -89,8 +88,6 @@ ipcMain.handle('set-mini-mode', (event, isMini: unknown) => {
   if (!window || !isTrustedRequest || typeof isMini !== 'boolean')
     throw new Error('Rejected set-mini-mode request');
   setMiniMode(window, isMini);
-  const { width, height } = window.getContentBounds();
-  return { width, height };
 });
 
 // A denied camera/mic can only be re-enabled in OS settings.
