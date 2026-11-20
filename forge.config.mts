@@ -25,9 +25,9 @@ const config: ForgeConfig = {
     // macOS shows these strings in the camera/mic consent prompt.
     // https://www.electronjs.org/docs/latest/api/system-preferences#systempreferencesaskformediaaccessmediatype-macos
     extendInfo: {
-      NSCameraUsageDescription: 'CoffeeChat uses the camera for video calls.',
+      NSCameraUsageDescription: 'PairKit uses the camera for video calls.',
       NSMicrophoneUsageDescription:
-        'CoffeeChat uses the microphone for video calls.',
+        'PairKit uses the microphone for video calls.',
     },
   },
   rebuildConfig: {},
@@ -68,7 +68,7 @@ const config: ForgeConfig = {
       [FuseV1Options.RunAsNode]: false,
       // Off while builds are only ad-hoc signed: on macOS this fuse needs the
       // Keychain, which re-prompts for every new signature and blocks all of
-      // the app's networking until answered. CoffeeChat stores no cookies.
+      // the app's networking until answered. PairKit stores no cookies.
       // Turn back on together with Developer ID signing.
       // https://www.electronjs.org/docs/latest/tutorial/fuses#cookieencryption
       [FuseV1Options.EnableCookieEncryption]: false,

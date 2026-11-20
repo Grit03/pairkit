@@ -93,5 +93,5 @@ export const startSignalingServer = (port: number) => {
 if (import.meta.main) {
   const port = Number(process.env.PORT ?? 8787);
   startSignalingServer(port);
-  console.log(`CoffeeChat signaling server on ws://localhost:${port}`);
+  console.log(`PairKit signaling server on ws://localhost:${port}`);
 }
