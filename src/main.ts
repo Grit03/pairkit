@@ -106,12 +106,16 @@ ipcMain.on('open-media-settings', (event) => {
 });
 
 app.whenReady().then(async () => {
-  // Deny everything except camera/mic for our own page. Electron approves all
+  // Deny everything except camera/mic and clipboard writes (room code copy,
+  // navigator.clipboard.writeText) for our own page. Electron approves all
   // permission requests when no handler is set.
   // https://www.electronjs.org/docs/latest/api/session#sessetpermissionrequesthandlerhandler
+  const ALLOWED_PERMISSIONS = new Set(['media', 'clipboard-sanitized-write']);
   session.defaultSession.setPermissionRequestHandler(
     (_webContents, permission, callback, details) => {
-      callback(permission === 'media' && isAppUrl(details.requestingUrl));
+      callback(
+        ALLOWED_PERMISSIONS.has(permission) && isAppUrl(details.requestingUrl),
+      );
     },
   );
 
