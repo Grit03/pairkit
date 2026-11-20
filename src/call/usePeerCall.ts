@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { createLocalSignaling, type SignalMessage } from './signaling';
+import { createSignaling, type SignalMessage } from './signaling';
 
 // STUN finds the public address (direct P2P). TURN relays media when P2P is
 // blocked (symmetric NAT, strict firewalls), so it is added only when configured.
 // https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/RTCPeerConnection#iceservers
-// ponytail: TURN credentials are baked into the build. Fetch short-lived
-// credentials from the signaling server once it exists.
+// ponytail: TURN credentials are baked into the build. Have the signaling
+// server hand out short-lived credentials before shipping publicly.
 const { VITE_TURN_URLS, VITE_TURN_USERNAME, VITE_TURN_CREDENTIAL } = import.meta
   .env;
 const ICE_SERVERS: RTCIceServer[] = [
@@ -39,6 +39,8 @@ export type CallStatus =
   | 'preparing'
   | 'waiting'
   | RTCPeerConnectionState
+  | 'room-full'
+  | 'signaling-lost'
   | 'error';
 
 export const usePeerCall = (roomCode: string) => {
@@ -48,7 +50,7 @@ export const usePeerCall = (roomCode: string) => {
 
   useEffect(() => {
     const myId = crypto.randomUUID();
-    const signaling = createLocalSignaling(roomCode);
+    const signaling = createSignaling(roomCode);
     let stream: MediaStream | null = null;
     let peer: RTCPeerConnection | null = null;
     let remoteId: string | null = null;
@@ -171,7 +173,14 @@ export const usePeerCall = (roomCode: string) => {
           track.contentHint = 'motion';
         setLocalStream(mediaStream);
         setStatus('waiting');
-        signaling.subscribe((message) => handleSignal(message, mediaStream));
+        signaling.subscribe(
+          (message) => handleSignal(message, mediaStream),
+          (reason) => {
+            if (reason === 'room-full') setStatus('room-full');
+            // An established call keeps going: media is P2P, not via the server.
+            else if (!peer) setStatus('signaling-lost');
+          },
+        );
         signaling.send({ type: 'join', senderId: myId });
       })
       .catch((error) => {

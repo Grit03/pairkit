@@ -1,0 +1,16 @@
+{
+  "name": "coffeechat-signaling",
+  "private": true,
+  "type": "module",
+  "description": "WebSocket signaling server for CoffeeChat",
+  "scripts": {
+    "start": "node index.ts",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

@@ -150,6 +150,8 @@ const STATUS_LABELS: Partial<Record<CallStatus, string>> = {
   connecting: '연결 중',
   disconnected: '연결이 불안정해요',
   failed: '연결에 실패했어요',
+  'room-full': '이미 두 명이 통화 중인 방이에요',
+  'signaling-lost': '서버에 연결할 수 없어요',
   error: '카메라나 마이크를 사용할 수 없어요',
 };
 
