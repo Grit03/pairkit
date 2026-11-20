@@ -1,4 +1,5 @@
-import type { TrackSource } from './LocalParticipant';
+import type { DeviceSource, TrackSource } from './LocalParticipant';
+import { SCREEN_SHARE_PRESETS, type ScreenShareMode } from './mediaQuality';
 
 // https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia
 const AUDIO_CONSTRAINTS: MediaTrackConstraints = {
@@ -48,7 +49,7 @@ export class MediaDeviceError extends Error {
 // Opens one device. `deviceId` is a preference (ideal), not a requirement:
 // a camera that was unplugged since it was chosen falls back to another one.
 export const createLocalTrack = async (
-  source: TrackSource,
+  source: DeviceSource,
   deviceId?: string,
 ) => {
   const constraints: MediaStreamConstraints =
@@ -64,11 +65,44 @@ export const createLocalTrack = async (
     const stream = await navigator.mediaDevices.getUserMedia(constraints);
     return stream.getTracks()[0];
   } catch (error) {
-    const kind =
-      error instanceof DOMException
-        ? (ERROR_KINDS[error.name] ?? 'unknown')
-        : 'unknown';
-    throw new MediaDeviceError(source, kind, { cause: error });
+    throw toMediaDeviceError(source, error);
+  }
+};
+
+const toMediaDeviceError = (source: TrackSource, error: unknown) => {
+  const kind =
+    error instanceof DOMException
+      ? (ERROR_KINDS[error.name] ?? 'unknown')
+      : 'unknown';
+  return new MediaDeviceError(source, kind, { cause: error });
+};
+
+// Captures the screen or window the main process was told to hand out
+// (see setDisplayMediaRequestHandler in main.ts).
+// The max constraints make the capturer itself scale down a 4K/5K display,
+// before any frame reaches the encoder: less memory and CPU at every step.
+// The OS only delivers a new frame when something on screen changed, so a
+// still document costs almost nothing.
+// https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia
+export const createScreenShareTrack = async (mode: ScreenShareMode) => {
+  const preset = SCREEN_SHARE_PRESETS[mode];
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: {
+        width: { max: preset.maxWidth },
+        height: { max: preset.maxHeight },
+        frameRate: { max: preset.maxFramerate },
+      },
+      audio: false,
+    });
+    const [track] = stream.getVideoTracks();
+    // Tells the encoder what it is looking at: 'text' turns on its screen
+    // content tuning and keeps resolution over frame rate.
+    // https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/contentHint
+    track.contentHint = preset.contentHint;
+    return track;
+  } catch (error) {
+    throw toMediaDeviceError('screen_share', error);
   }
 };
 

@@ -1,63 +1,86 @@
-import { PeerConnection } from './PeerConnection';
+import type { PublishedTrack, TrackSource } from './LocalParticipant';
+import { PeerConnection, type VideoSource } from './PeerConnection';
 import type { SignalPayload } from './signaling';
 
 type RemoteParticipantOptions = {
   identity: string;
-  localTracks: MediaStreamTrack[];
+  localTracks: PublishedTrack[];
+  isLocalScreenSharing: boolean;
   videoCodecs: RTCRtpCodec[];
   isPolite: boolean;
   sendSignal: (payload: SignalPayload) => void;
-  onTrackSubscribed: (stream: MediaStream) => void;
+  onTracksChanged: () => void;
   onConnectionStateChanged: (state: RTCPeerConnectionState) => void;
 };
+
+type ReceivedTrack = { track: MediaStreamTrack; streamId: string };
 
 // The other person in the 1:1 call and the media connection to them.
 export class RemoteParticipant {
   readonly identity: string;
   readonly #connection: PeerConnection;
   readonly #sendSignal: (payload: SignalPayload) => void;
+  readonly #onTracksChanged: () => void;
+  #receivedTracks: ReceivedTrack[] = [];
+  // Learned from their 'screen-share' message; kept after they stop, so the
+  // idle screen line is never mistaken for a camera.
+  #screenStreamId: string | null = null;
+  #isScreenSharing = false;
+  #isLocalScreenSharing: boolean;
   #stream: MediaStream | null = null;
+  #screenShareStream: MediaStream | null = null;
   #connectionState: RTCPeerConnectionState = 'new';
-  #displayedVideoHeight: number | null = null;
+  readonly #displayedVideoHeights = new Map<VideoSource, number | null>();
 
   constructor({
     identity,
     localTracks,
+    isLocalScreenSharing,
     videoCodecs,
     isPolite,
     sendSignal,
-    onTrackSubscribed,
+    onTracksChanged,
     onConnectionStateChanged,
   }: RemoteParticipantOptions) {
     this.identity = identity;
     this.#sendSignal = sendSignal;
+    this.#onTracksChanged = onTracksChanged;
+    this.#isLocalScreenSharing = isLocalScreenSharing;
     this.#connection = new PeerConnection({
       localTracks,
       videoCodecs,
       isPolite,
       sendSignal,
-      // Their camera and mic may arrive at different times (each is turned on
-      // separately), so collect them into one stream. A new object each time
-      // lets React re-attach it.
-      onRemoteTrack: (track) => {
-        const otherTracks =
-          this.#stream
-            ?.getTracks()
-            .filter((current) => current.kind !== track.kind) ?? [];
-        this.#stream = new MediaStream([...otherTracks, track]);
-        onTrackSubscribed(this.#stream);
+      onRemoteTrack: (track, streamId) => {
+        this.#receivedTracks = [
+          ...this.#receivedTracks.filter((current) => current.track !== track),
+          { track, streamId },
+        ];
+        this.#updateStreams();
       },
       onStateChange: (state) => {
         this.#connectionState = state;
-        // A fresh connection has not heard our size request yet.
-        if (state === 'connected') this.#sendDisplayedVideoHeight();
+        // A fresh connection has not heard our size requests yet.
+        if (state === 'connected') {
+          for (const source of this.#displayedVideoHeights.keys())
+            this.#sendDisplayedVideoHeight(source);
+        }
         onConnectionStateChanged(state);
       },
     });
+    // Before the offer (sent after onnegotiationneeded, a task later) on the
+    // same ordered channel, so they know which incoming track is the screen.
+    if (isLocalScreenSharing) this.#sendScreenShareState();
   }
 
+  // Their camera and microphone.
   get stream() {
     return this.#stream;
+  }
+
+  // Their shared screen, or null when they are not sharing.
+  get screenShareStream() {
+    return this.#screenShareStream;
   }
 
   get connectionState() {
@@ -65,16 +88,26 @@ export class RemoteParticipant {
   }
 
   // Adaptive stream (like LiveKit's): tell them how tall we actually show
-  // their video so they never send more pixels than we can display.
-  setDisplayedVideoHeight(height: number) {
-    if (height === this.#displayedVideoHeight) return;
-    this.#displayedVideoHeight = height;
-    this.#sendDisplayedVideoHeight();
+  // each of their videos so they never send more pixels than we can display.
+  setDisplayedVideoHeight(source: VideoSource, height: number | null) {
+    if (this.#displayedVideoHeights.get(source) === height) return;
+    this.#displayedVideoHeights.set(source, height);
+    this.#sendDisplayedVideoHeight(source);
   }
 
-  // A camera or mic we turned on mid-call.
-  publishTrack(track: MediaStreamTrack) {
-    this.#connection.setLocalTrack(track);
+  // A camera, mic or screen we turned on mid-call.
+  publishTrack(source: TrackSource, track: MediaStreamTrack) {
+    this.#connection.setLocalTrack(source, track);
+    if (source !== 'screen_share') return;
+    this.#isLocalScreenSharing = true;
+    this.#sendScreenShareState();
+  }
+
+  unpublishTrack(source: TrackSource) {
+    this.#connection.removeLocalTrack(source);
+    if (source !== 'screen_share') return;
+    this.#isLocalScreenSharing = false;
+    this.#sendScreenShareState();
   }
 
   handleSignal(payload: SignalPayload) {
@@ -83,7 +116,14 @@ export class RemoteParticipant {
       case 'candidate':
         return void this.#connection.receiveSignal(payload);
       case 'video-request':
-        return this.#connection.limitOutgoingVideo(payload.maxHeight);
+        return this.#connection.limitOutgoingVideo(
+          payload.source ?? 'camera',
+          payload.maxHeight,
+        );
+      case 'screen-share':
+        this.#screenStreamId = payload.streamId;
+        this.#isScreenSharing = payload.isSharing;
+        return this.#updateStreams();
     }
   }
 
@@ -91,11 +131,74 @@ export class RemoteParticipant {
     this.#connection.close();
   }
 
-  #sendDisplayedVideoHeight() {
+  // Rebuilt only when the set of tracks changes, so React re-attaches a
+  // <video> only when there is something new to show.
+  #updateStreams() {
+    const { deviceTracks, screenTrack } = sortReceivedTracks(
+      this.#receivedTracks,
+      this.#isScreenSharing ? this.#screenStreamId : null,
+      this.#screenStreamId,
+    );
+    const screenTracks = screenTrack ? [screenTrack] : [];
+    const isDeviceChanged = !hasSameTracks(this.#stream, deviceTracks);
+    const isScreenChanged = !hasSameTracks(
+      this.#screenShareStream,
+      screenTracks,
+    );
+    if (isDeviceChanged) this.#stream = toStream(deviceTracks);
+    if (isScreenChanged) this.#screenShareStream = toStream(screenTracks);
+    if (isDeviceChanged || isScreenChanged) this.#onTracksChanged();
+  }
+
+  #sendScreenShareState() {
+    this.#sendSignal({
+      type: 'screen-share',
+      streamId: this.#connection.screenStreamId,
+      isSharing: this.#isLocalScreenSharing,
+    });
+  }
+
+  #sendDisplayedVideoHeight(source: VideoSource) {
     if (this.#connectionState !== 'connected') return;
     this.#sendSignal({
       type: 'video-request',
-      maxHeight: this.#displayedVideoHeight,
+      maxHeight: this.#displayedVideoHeights.get(source) ?? null,
+      source,
     });
   }
 }
+
+const hasSameTracks = (
+  stream: MediaStream | null,
+  tracks: MediaStreamTrack[],
+) => {
+  const current = stream?.getTracks() ?? [];
+  return (
+    current.length === tracks.length &&
+    current.every((track) => tracks.includes(track))
+  );
+};
+
+const toStream = (tracks: MediaStreamTrack[]) =>
+  tracks.length ? new MediaStream(tracks) : null;
+
+// Splits what we received into their camera + mic and their shared screen.
+// `knownScreenStreamId` marks screen tracks even while sharing is paused, so
+// an idle screen line is never shown as the camera.
+const sortReceivedTracks = (
+  received: ReceivedTrack[],
+  sharingStreamId: string | null,
+  knownScreenStreamId: string | null,
+) => {
+  // Camera and mic may arrive at different times (each is turned on
+  // separately): the latest track of each kind wins.
+  const latestDeviceTrackByKind = new Map<string, MediaStreamTrack>();
+  let screenTrack: MediaStreamTrack | undefined;
+  for (const { track, streamId } of received) {
+    if (streamId !== knownScreenStreamId)
+      latestDeviceTrackByKind.set(track.kind, track);
+    else if (streamId === sharingStreamId && track.kind === 'video')
+      screenTrack = track;
+  }
+  return { deviceTracks: [...latestDeviceTrackByKind.values()], screenTrack };
+};

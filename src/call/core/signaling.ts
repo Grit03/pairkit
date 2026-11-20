@@ -4,7 +4,15 @@ export type SignalPayload =
   | { type: 'description'; description: RTCSessionDescriptionInit }
   | { type: 'candidate'; candidate: RTCIceCandidateInit | null }
   // "Show me at most this tall" (null = no limit), sent by the viewer.
-  | { type: 'video-request'; maxHeight: number | null };
+  // No source means the camera (what older builds sent).
+  | {
+      type: 'video-request';
+      maxHeight: number | null;
+      source?: 'camera' | 'screen_share';
+    }
+  // Sent by the sharer. streamId is the msid that marks the screen track,
+  // so the viewer can tell it from the camera.
+  | { type: 'screen-share'; streamId: string; isSharing: boolean };
 
 export type SignalMessage = SignalPayload & { senderId: string };
 

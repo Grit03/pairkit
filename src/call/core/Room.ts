@@ -25,6 +25,7 @@ export const RoomEvent = {
   ParticipantDisconnected: 'participantDisconnected',
   TrackSubscribed: 'trackSubscribed',
   LocalTrackPublished: 'localTrackPublished',
+  LocalTrackUnpublished: 'localTrackUnpublished',
   TrackMuted: 'trackMuted',
   TrackUnmuted: 'trackUnmuted',
   MediaConnectionStateChanged: 'mediaConnectionStateChanged',
@@ -37,11 +38,11 @@ type RoomEventCallbacks = {
   [RoomEvent.Disconnected]: (reason: DisconnectReason) => void;
   [RoomEvent.ParticipantConnected]: (participant: RemoteParticipant) => void;
   [RoomEvent.ParticipantDisconnected]: (participant: RemoteParticipant) => void;
-  [RoomEvent.TrackSubscribed]: (
-    stream: MediaStream,
-    participant: RemoteParticipant,
-  ) => void;
-  [RoomEvent.LocalTrackPublished]: () => void;
+  // Their camera, mic or screen came or went: the participant's streams say
+  // what is there now.
+  [RoomEvent.TrackSubscribed]: (participant: RemoteParticipant) => void;
+  [RoomEvent.LocalTrackPublished]: (source: TrackSource) => void;
+  [RoomEvent.LocalTrackUnpublished]: (source: TrackSource) => void;
   [RoomEvent.TrackMuted]: (source: TrackSource) => void;
   [RoomEvent.TrackUnmuted]: (source: TrackSource) => void;
   [RoomEvent.MediaConnectionStateChanged]: (
@@ -54,9 +55,13 @@ type RoomEventCallbacks = {
 // RemoteParticipant connected to them. Single use: create a new Room to rejoin.
 export class Room extends Emitter<RoomEventCallbacks> {
   readonly localParticipant = new LocalParticipant({
-    onTrackPublished: (track) => {
-      this.#remoteParticipant?.publishTrack(track);
-      this.emit(RoomEvent.LocalTrackPublished);
+    onTrackPublished: (source, track) => {
+      this.#remoteParticipant?.publishTrack(source, track);
+      this.emit(RoomEvent.LocalTrackPublished, source);
+    },
+    onTrackUnpublished: (source) => {
+      this.#remoteParticipant?.unpublishTrack(source);
+      this.emit(RoomEvent.LocalTrackUnpublished, source);
     },
     onTrackMuteChanged: (source, isMuted) =>
       this.emit(
@@ -155,12 +160,12 @@ export class Room extends Emitter<RoomEventCallbacks> {
     const participant: RemoteParticipant = new RemoteParticipant({
       identity,
       localTracks: this.localParticipant.tracks,
+      isLocalScreenSharing: this.localParticipant.isScreenShareEnabled,
       videoCodecs,
       // Any deterministic tie-break works: both sides compute opposite results.
       isPolite: this.localParticipant.identity > identity,
       sendSignal: (payload) => this.#send(payload),
-      onTrackSubscribed: (stream) =>
-        this.emit(RoomEvent.TrackSubscribed, stream, participant),
+      onTracksChanged: () => this.emit(RoomEvent.TrackSubscribed, participant),
       onConnectionStateChanged: (state) =>
         this.emit(RoomEvent.MediaConnectionStateChanged, state, participant),
     });

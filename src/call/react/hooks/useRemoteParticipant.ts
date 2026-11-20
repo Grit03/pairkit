@@ -23,5 +23,10 @@ export const useRemoteParticipant = () => {
     (room) => room.remoteParticipant?.connectionState ?? null,
   );
 
-  return { remoteParticipant, stream, connectionState };
+  const screenShareStream = useRoomState(
+    REMOTE_PARTICIPANT_EVENTS,
+    (room) => room.remoteParticipant?.screenShareStream ?? null,
+  );
+
+  return { remoteParticipant, stream, screenShareStream, connectionState };
 };

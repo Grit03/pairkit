@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { TrackSource } from '../../core/LocalParticipant';
+import type { DeviceSource } from '../../core/LocalParticipant';
 import { useToast } from '../../../ui/toast';
 import {
   acquireTrack,
@@ -11,7 +11,7 @@ import { useLocalParticipant } from './useLocalParticipant';
 
 // Mirrors LiveKit's useTrackToggle({ source }). Devices start off; the first
 // turn-on asks for permission and opens the device.
-export const useTrackToggle = ({ source }: { source: TrackSource }) => {
+export const useTrackToggle = ({ source }: { source: DeviceSource }) => {
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled } =
     useLocalParticipant();
   const enabled =
