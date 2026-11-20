@@ -66,6 +66,12 @@ export class Room extends Emitter<RoomEventCallbacks> {
   #state: ConnectionState = 'disconnected';
   #disconnectReason: DisconnectReason | null = null;
   #signaling: SignalingChannel | null = null;
+  #name = '';
+
+  // The room code, like LiveKit's room.name.
+  get name() {
+    return this.#name;
+  }
 
   get state() {
     return this.#state;
@@ -80,6 +86,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
   }
 
   async connect(roomCode: string) {
+    this.#name = roomCode;
     this.#setState('connecting');
     const prepared = await Promise.all([
       this.localParticipant.publishCameraAndMicrophone(),
