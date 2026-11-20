@@ -1,4 +1,9 @@
 import { useEffect, useState } from 'react';
+import {
+  applySenderLimits,
+  getPreferredVideoCodecs,
+  preferVideoCodecs,
+} from './mediaQuality';
 import { createSignaling, type SignalMessage } from './signaling';
 
 // STUN finds the public address (direct P2P). TURN relays media when P2P is
@@ -29,8 +34,8 @@ const MEDIA_CONSTRAINTS: MediaStreamConstraints = {
     autoGainControl: true,
   },
   video: {
-    width: { ideal: 1280 },
-    height: { ideal: 720 },
+    width: { ideal: 1920 },
+    height: { ideal: 1080 },
     frameRate: { ideal: 30 },
   },
 };
@@ -71,7 +76,11 @@ export const usePeerCall = (roomCode: string) => {
       setStatus('waiting');
     };
 
-    const openPeer = (localStream: MediaStream, otherId: string) => {
+    const openPeer = (
+      localStream: MediaStream,
+      videoCodecs: RTCRtpCodec[],
+      otherId: string,
+    ) => {
       const connection = new RTCPeerConnection({ iceServers: ICE_SERVERS });
       peer = connection;
       remoteId = otherId;
@@ -100,16 +109,22 @@ export const usePeerCall = (roomCode: string) => {
           candidate: candidate?.toJSON() ?? null,
         });
       connection.ontrack = ({ streams }) => setRemoteStream(streams[0]);
-      connection.onconnectionstatechange = () =>
+      connection.onconnectionstatechange = () => {
         setStatus(connection.connectionState);
+        if (connection.connectionState === 'connected')
+          applySenderLimits(connection);
+      };
 
       for (const track of localStream.getTracks())
         connection.addTrack(track, localStream);
+      // Before the first offer, which is created in onnegotiationneeded.
+      preferVideoCodecs(connection, videoCodecs);
     };
 
     const handleSignal = async (
       message: SignalMessage,
       localStream: MediaStream,
+      videoCodecs: RTCRtpCodec[],
     ) => {
       if (message.senderId === myId) return;
 
@@ -117,7 +132,7 @@ export const usePeerCall = (roomCode: string) => {
         if (message.senderId === remoteId) return;
         closePeer(); // ponytail: 1:1 only, a newcomer replaces the current peer.
         signaling.send({ type: 'join', senderId: myId });
-        openPeer(localStream, message.senderId);
+        openPeer(localStream, videoCodecs, message.senderId);
         return;
       }
       if (message.senderId !== remoteId || !peer) return;
@@ -158,23 +173,20 @@ export const usePeerCall = (roomCode: string) => {
       }
     };
 
-    navigator.mediaDevices
-      .getUserMedia(MEDIA_CONSTRAINTS)
-      .then((mediaStream) => {
+    Promise.all([
+      navigator.mediaDevices.getUserMedia(MEDIA_CONSTRAINTS),
+      getPreferredVideoCodecs(),
+    ])
+      .then(([mediaStream, videoCodecs]) => {
         if (isDisposed) {
           mediaStream.getTracks().forEach((track) => track.stop());
           return;
         }
         stream = mediaStream;
-        // Tell the encoder to keep frame rate and drop resolution under load,
-        // so the call degrades smoothly instead of freezing.
-        // https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/contentHint
-        for (const track of mediaStream.getVideoTracks())
-          track.contentHint = 'motion';
         setLocalStream(mediaStream);
         setStatus('waiting');
         signaling.subscribe(
-          (message) => handleSignal(message, mediaStream),
+          (message) => handleSignal(message, mediaStream, videoCodecs),
           (reason) => {
             if (reason === 'room-full') setStatus('room-full');
             // An established call keeps going: media is P2P, not via the server.
