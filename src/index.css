@@ -173,7 +173,14 @@ input:focus-visible {
   cursor: none;
 }
 
+/* Holds the other person's video and the status message centered over it. */
+.remote-tile {
+  position: absolute;
+  inset: 0;
+}
+
 .remote-video {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -309,6 +316,46 @@ input:focus-visible {
   width: 12px;
   height: 12px;
   color: var(--off-fg);
+}
+
+/* ---------- Split layout ---------- */
+/* Two equal 16:9 tiles between the header and the control bar.
+   Side by side on a wide window; on a tall one the tiles grow past half
+   the width and wrap into a stack, whichever keeps them bigger. */
+
+.call[data-layout='split'] {
+  --split-gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: var(--split-gap);
+  padding: 60px 16px 92px;
+  container-type: size;
+}
+.call[data-layout='split'] .remote-tile,
+.call[data-layout='split'] .self-view {
+  position: relative;
+  inset: auto;
+  flex: none;
+  width: min((100cqw - var(--split-gap)) / 2, 100cqh * 16 / 9);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: none;
+}
+@container (max-aspect-ratio: 16 / 9) {
+  .call[data-layout='split'] .remote-tile,
+  .call[data-layout='split'] .self-view {
+    width: min(100cqw, (100cqh - var(--split-gap)) / 2 * 16 / 9);
+  }
+}
+.call[data-layout='split'] .self-view-placeholder svg {
+  width: 40px;
+  height: 40px;
 }
 
 /* ---------- Center status ---------- */
