@@ -1,4 +1,9 @@
-import { Maximize2, PictureInPicture2 } from 'lucide-react';
+import {
+  Columns2,
+  Maximize2,
+  PictureInPicture2,
+  RectangleHorizontal,
+} from 'lucide-react';
 import { useRef } from 'react';
 import { CallHeader } from '../components/CallHeader';
 import { CameraToggle } from '../components/CameraToggle';
@@ -11,6 +16,7 @@ import { TrackToggle } from '../components/TrackToggle';
 import { useIdle } from '../hooks/useIdle';
 import { useMiniWindow } from '../hooks/useMiniWindow';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
+import { useViewMode } from '../hooks/useViewMode';
 
 const HIDE_CONTROLS_AFTER_MS = 3000;
 
@@ -18,11 +24,15 @@ const HIDE_CONTROLS_AFTER_MS = 3000;
 // Must be rendered inside <CallRoom>.
 export function VideoCall() {
   const { isMini, toggleMini } = useMiniWindow();
+  const { viewMode, toggleViewMode } = useViewMode();
   const { connectionState } = useRemoteParticipant();
   const callRef = useRef<HTMLDivElement>(null);
   const isIdle = useIdle(callRef, HIDE_CONTROLS_AFTER_MS);
   // Only tuck the controls away while the call is actually up.
   const hidesChrome = isIdle && connectionState === 'connected';
+  // The mini window is too small to split; it always shows just the other person.
+  const layout = isMini ? 'spotlight' : viewMode;
+  const isSplit = viewMode === 'split';
 
   return (
     <div
@@ -30,15 +40,31 @@ export function VideoCall() {
       className="call"
       data-mini={isMini}
       data-idle={hidesChrome}
+      data-layout={layout}
     >
-      <RemoteVideo />
-      <CallHeader />
+      <div className="remote-tile">
+        <RemoteVideo />
+        <ConnectionStatus />
+      </div>
       <LocalVideo />
-      <ConnectionStatus />
+      <CallHeader />
       <div className="call-controls" role="toolbar" aria-label="통화 제어">
         <TrackToggle source="microphone" />
         {/* No room for a preview in the mini window: the camera just turns on. */}
         <CameraToggle canPreview={!isMini} />
+        {isMini ? null : (
+          <ControlButton
+            label={isSplit ? '기본 화면으로 보기' : '분할 화면으로 보기'}
+            aria-pressed={isSplit}
+            onClick={toggleViewMode}
+          >
+            {isSplit ? (
+              <RectangleHorizontal aria-hidden />
+            ) : (
+              <Columns2 aria-hidden />
+            )}
+          </ControlButton>
+        )}
         <ControlButton
           label={isMini ? '크게 보기' : '작게 띄우기'}
           onClick={toggleMini}
