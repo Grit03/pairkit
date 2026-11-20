@@ -2,6 +2,7 @@ import { Check, Copy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useToast } from '../../../ui/toast';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
+import { useScreenShareToggle } from '../hooks/useScreenShareToggle';
 import { useRoomContext } from '../RoomContext';
 
 const COPIED_FEEDBACK_MS = 1500;
@@ -81,12 +82,31 @@ function CallTimer() {
   );
 }
 
-// Top strip: what room you're in and how long you've been talking.
+// Shown to the sharer instead of a preview of their own screen (which would
+// mirror itself and cost a second render of the capture): a clear "you are
+// live" state with a one-click stop, like Meet's "You are presenting".
+function ScreenShareBadge() {
+  const { enabled, stop } = useScreenShareToggle();
+  if (!enabled) return null;
+  return (
+    <span className="screen-share-badge" role="status">
+      <span className="screen-share-badge-dot" aria-hidden />
+      화면 공유 중
+      <button type="button" onClick={stop}>
+        중지
+      </button>
+    </span>
+  );
+}
+
+// Top strip: what room you're in, how long you've been talking, and
+// whether your screen is going out.
 export function CallHeader() {
   return (
     <header className="call-header">
       <RoomCodeBadge />
       <CallTimer />
+      <ScreenShareBadge />
     </header>
   );
 }

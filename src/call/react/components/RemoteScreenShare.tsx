@@ -1,0 +1,65 @@
+import { Maximize, Minimize } from 'lucide-react';
+import { useRef, useSyncExternalStore } from 'react';
+import { useAdaptiveStream } from '../hooks/internal/useAdaptiveStream';
+import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
+import { VideoTrack } from './VideoTrack';
+
+// Esc or the OS can leave fullscreen too, so read it from the document.
+// https://react.dev/reference/react/useSyncExternalStore#subscribing-to-a-browser-api
+// https://developer.mozilla.org/en-US/docs/Web/API/Document/fullscreenchange_event
+const subscribeToFullscreen = (onChange: () => void) => {
+  document.addEventListener('fullscreenchange', onChange);
+  return () => document.removeEventListener('fullscreenchange', onChange);
+};
+// This stage is the only element the app ever puts in fullscreen.
+const getIsFullscreen = () => document.fullscreenElement !== null;
+
+// Their shared screen, shown whole (object-fit: contain): cropping a screen
+// cuts off text. Fullscreen gives it every pixel of the display, which is
+// what makes small type readable; adaptive stream then asks for more pixels.
+export function RemoteScreenShare() {
+  const { remoteParticipant, screenShareStream } = useRemoteParticipant();
+  const stageRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const isFullscreen = useSyncExternalStore(
+    subscribeToFullscreen,
+    getIsFullscreen,
+  );
+  const fullscreenLabel = isFullscreen
+    ? '전체 화면 끝내기'
+    : '전체 화면으로 보기';
+  useAdaptiveStream(videoRef, remoteParticipant, 'screen_share');
+
+  const toggleFullscreen = () => {
+    const request = isFullscreen
+      ? document.exitFullscreen()
+      : stageRef.current?.requestFullscreen();
+    request?.catch(console.error);
+  };
+
+  return (
+    <div
+      ref={stageRef}
+      className="screen-stage"
+      onDoubleClick={(event) => {
+        if (event.target === videoRef.current) toggleFullscreen();
+      }}
+    >
+      <VideoTrack
+        stream={screenShareStream}
+        className="screen-video"
+        videoRef={videoRef}
+      />
+      <span className="screen-stage-label">상대방의 화면</span>
+      <button
+        type="button"
+        className="screen-stage-fullscreen"
+        onClick={toggleFullscreen}
+        aria-label={fullscreenLabel}
+        title={fullscreenLabel}
+      >
+        {isFullscreen ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
+      </button>
+    </div>
+  );
+}

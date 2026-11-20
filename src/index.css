@@ -358,6 +358,118 @@ input:focus-visible {
   height: 40px;
 }
 
+/* ---------- Screen share layout ---------- */
+/* Their screen fills the stage, shown whole: cropping it would cut text.
+   Both cameras float on the right. */
+
+.screen-stage {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  app-region: no-drag; /* double-click goes fullscreen instead of dragging */
+}
+.screen-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.screen-stage-label,
+.screen-stage-fullscreen {
+  position: absolute;
+  bottom: 20px;
+  transition: opacity 0.25s;
+}
+.screen-stage-label {
+  left: 68px;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  font-size: 13px;
+}
+.screen-stage-fullscreen {
+  left: 20px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  color: var(--text);
+}
+.screen-stage-fullscreen:hover {
+  background: var(--surface-3);
+}
+.screen-stage-fullscreen svg {
+  width: 18px;
+  height: 18px;
+}
+.call[data-idle='true'] .screen-stage-label,
+.call[data-idle='true'] .screen-stage-fullscreen,
+.screen-stage:fullscreen:not(:hover) .screen-stage-label {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.call[data-layout='screen'] .remote-tile {
+  inset: 64px 20px auto auto;
+  width: clamp(140px, 18%, 240px);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow);
+}
+.call[data-layout='screen'] .call-status {
+  display: none; /* no room in the small tile; the screen says it all */
+}
+.call[data-mini='true'][data-layout='screen'] .remote-tile,
+.call[data-mini='true'] .screen-stage-label,
+.call[data-mini='true'] .screen-stage-fullscreen {
+  display: none;
+}
+
+/* "You are sharing" pill in the header, with a one-click stop. */
+.screen-share-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 4px 0 12px;
+  border-radius: 8px;
+  background: rgb(61 214 140 / 0.16);
+  color: var(--live);
+  font-size: 13px;
+  font-weight: 600;
+  app-region: no-drag;
+}
+.screen-share-badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 8px var(--live);
+}
+.screen-share-badge button {
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.screen-share-badge button:hover {
+  background: var(--danger-hover);
+}
+
 /* ---------- Center status ---------- */
 
 .call-status {
@@ -497,6 +609,13 @@ input:focus-visible {
 }
 .control[data-tone='off']:hover {
   background: rgb(229 72 77 / 0.28);
+}
+.control[data-tone='active'] {
+  background: rgb(61 214 140 / 0.18);
+  color: var(--live);
+}
+.control[data-tone='active']:hover {
+  background: rgb(61 214 140 / 0.28);
 }
 .control[data-tone='danger'] {
   width: 64px;
@@ -932,4 +1051,190 @@ input:focus-visible {
   .dialog-spinner {
     animation: none;
   }
+}
+
+/* ---------- Screen share picker ---------- */
+/* Uses the shared .dialog shell (header, footer, buttons). */
+
+.screen-picker {
+  width: min(760px, calc(100% - 32px));
+}
+.screen-picker-header-actions {
+  display: flex;
+  gap: 4px;
+}
+.screen-picker-header-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.screen-picker-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--stage);
+  align-self: flex-start;
+}
+.screen-picker-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.screen-picker-tabs button[aria-selected='true'] {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.screen-picker-tabs svg {
+  width: 16px;
+  height: 16px;
+}
+
+.screen-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  min-height: 180px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.screen-picker-status {
+  grid-column: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.screen-picker-source {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.screen-picker-source:hover {
+  background: var(--surface-3);
+}
+.screen-picker-source[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.screen-picker-source:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.screen-picker-thumbnail {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--stage);
+  color: var(--muted);
+}
+.screen-picker-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.screen-picker-thumbnail svg {
+  width: 28px;
+  height: 28px;
+}
+.screen-picker-name {
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.screen-picker-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.screen-picker-modes legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.screen-picker-mode {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.screen-picker-mode:has(input:checked) {
+  border-color: var(--accent);
+  background: rgb(200 135 90 / 0.1);
+}
+.screen-picker-mode input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.screen-picker-mode span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.screen-picker-mode strong {
+  font-size: 14px;
+}
+.screen-picker-mode small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.screen-picker-permission {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  border-radius: 12px;
+  background: var(--stage);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.screen-picker-permission > svg {
+  width: 32px;
+  height: 32px;
+  color: var(--warn);
+}
+.screen-picker-permission-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.screen-picker-permission ol {
+  margin: 4px 0;
+  padding-left: 20px;
+  text-align: left;
+  line-height: 1.7;
+}
+.screen-picker-permission strong {
+  color: var(--text);
 }
