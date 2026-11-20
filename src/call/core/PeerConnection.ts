@@ -4,8 +4,8 @@ import type { SignalPayload } from './signaling';
 // STUN finds the public address (direct P2P). TURN relays media when P2P is
 // blocked (symmetric NAT, strict firewalls), so it is added only when configured.
 // https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/RTCPeerConnection#iceservers
-// ponytail: TURN credentials are baked into the build. Have the signaling
-// server hand out short-lived credentials before shipping publicly.
+// TURN credentials are baked into the build. Have the signaling server hand
+// out short-lived credentials before shipping publicly.
 const { VITE_TURN_URLS, VITE_TURN_USERNAME, VITE_TURN_CREDENTIAL } = import.meta
   .env;
 const ICE_SERVERS: RTCIceServer[] = [

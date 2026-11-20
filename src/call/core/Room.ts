@@ -132,7 +132,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
       const isCurrentParticipant =
         senderId === this.#remoteParticipant?.identity;
       if (isCurrentParticipant) return;
-      // ponytail: 1:1 only, a newcomer replaces the current participant.
+      // 1:1 only: a newcomer replaces the current participant.
       this.#removeRemoteParticipant();
       this.#send({ type: 'join' }); // let the newcomer discover us too
       this.#addRemoteParticipant(senderId, videoCodecs);

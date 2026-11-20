@@ -125,8 +125,8 @@ app.whenReady().then(async () => {
   }
 
   createWindow();
-  // ponytail: second window only exists so two peers can call each other on one
-  // machine over BroadcastChannel. Remove once the signaling server exists.
+  // In development a second window opens so two peers can call each other on
+  // one machine over BroadcastChannel, without running the signaling server.
   if (!app.isPackaged) createWindow();
 
   app.on('activate', () => {

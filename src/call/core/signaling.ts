@@ -36,8 +36,8 @@ const createLocalSignaling = (roomCode: string): SignalingChannel => {
 };
 
 // https://developer.mozilla.org/en-US/docs/Web/API/WebSocket
-// ponytail: no auto-reconnect. A dropped socket only matters before the peers
-// connect (media is P2P), so the user rejoins. Add backoff reconnect if needed.
+// No auto-reconnect: a dropped socket only matters before the peers connect
+// (media is P2P), and then the user rejoins.
 const createWebSocketSignaling = (
   serverUrl: string,
   roomCode: string,
