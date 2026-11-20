@@ -1,0 +1,184 @@
+import { Emitter } from './Emitter';
+import { LocalParticipant, type TrackSource } from './LocalParticipant';
+import { getPreferredVideoCodecs } from './mediaQuality';
+import { RemoteParticipant } from './RemoteParticipant';
+import {
+  createSignaling,
+  type SignalingChannel,
+  type SignalMessage,
+  type SignalPayload,
+} from './signaling';
+
+export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
+
+export type DisconnectReason =
+  | 'client-initiated'
+  | 'room-full'
+  | 'signaling-lost'
+  | 'media-unavailable';
+
+// Same names and string values as LiveKit's RoomEvent, plus
+// MediaConnectionStateChanged for our direct (P2P) media link.
+export const RoomEvent = {
+  ConnectionStateChanged: 'connectionStateChanged',
+  Disconnected: 'disconnected',
+  ParticipantConnected: 'participantConnected',
+  ParticipantDisconnected: 'participantDisconnected',
+  TrackSubscribed: 'trackSubscribed',
+  LocalTrackPublished: 'localTrackPublished',
+  TrackMuted: 'trackMuted',
+  TrackUnmuted: 'trackUnmuted',
+  MediaConnectionStateChanged: 'mediaConnectionStateChanged',
+} as const;
+
+export type RoomEventName = (typeof RoomEvent)[keyof typeof RoomEvent];
+
+type RoomEventCallbacks = {
+  [RoomEvent.ConnectionStateChanged]: (state: ConnectionState) => void;
+  [RoomEvent.Disconnected]: (reason: DisconnectReason) => void;
+  [RoomEvent.ParticipantConnected]: (participant: RemoteParticipant) => void;
+  [RoomEvent.ParticipantDisconnected]: (participant: RemoteParticipant) => void;
+  [RoomEvent.TrackSubscribed]: (
+    stream: MediaStream,
+    participant: RemoteParticipant,
+  ) => void;
+  [RoomEvent.LocalTrackPublished]: () => void;
+  [RoomEvent.TrackMuted]: (source: TrackSource) => void;
+  [RoomEvent.TrackUnmuted]: (source: TrackSource) => void;
+  [RoomEvent.MediaConnectionStateChanged]: (
+    state: RTCPeerConnectionState,
+    participant: RemoteParticipant,
+  ) => void;
+};
+
+// A 1:1 call room: finds the other person through signaling and keeps one
+// RemoteParticipant connected to them. Single use: create a new Room to rejoin.
+export class Room extends Emitter<RoomEventCallbacks> {
+  readonly localParticipant = new LocalParticipant({
+    onTrackPublished: () => this.emit(RoomEvent.LocalTrackPublished),
+    onTrackMuteChanged: (source, isMuted) =>
+      this.emit(
+        isMuted ? RoomEvent.TrackMuted : RoomEvent.TrackUnmuted,
+        source,
+      ),
+  });
+  #remoteParticipant: RemoteParticipant | null = null;
+  #state: ConnectionState = 'disconnected';
+  #disconnectReason: DisconnectReason | null = null;
+  #signaling: SignalingChannel | null = null;
+
+  get state() {
+    return this.#state;
+  }
+
+  get disconnectReason() {
+    return this.#disconnectReason;
+  }
+
+  get remoteParticipant() {
+    return this.#remoteParticipant;
+  }
+
+  async connect(roomCode: string) {
+    this.#setState('connecting');
+    const prepared = await Promise.all([
+      this.localParticipant.publishCameraAndMicrophone(),
+      getPreferredVideoCodecs(),
+    ]).catch((error: unknown) => {
+      console.error(error);
+      return null;
+    });
+
+    const wasDisconnectedMeanwhile = this.#state === 'disconnected';
+    if (wasDisconnectedMeanwhile)
+      return this.localParticipant.unpublishTracks();
+    if (!prepared) return this.#disconnect('media-unavailable');
+
+    const [, videoCodecs] = prepared;
+    this.#signaling = createSignaling(roomCode);
+    this.#signaling.subscribe(
+      (message) => this.#handleSignal(message, videoCodecs),
+      (reason) => {
+        if (reason === 'room-full') return this.#disconnect('room-full');
+        // An established call keeps going: media is P2P, not via the server.
+        if (!this.#remoteParticipant) this.#disconnect('signaling-lost');
+      },
+    );
+    this.#setState('connected');
+    this.#send({ type: 'join' });
+  }
+
+  disconnect() {
+    this.#disconnect('client-initiated');
+  }
+
+  #disconnect(reason: DisconnectReason) {
+    if (this.#disconnectReason === 'client-initiated') return;
+    this.#send({ type: 'leave' });
+    this.#signaling?.close();
+    this.#signaling = null;
+    this.#removeRemoteParticipant();
+    this.localParticipant.unpublishTracks();
+    this.#disconnectReason = reason;
+    this.#setState('disconnected');
+    this.emit(RoomEvent.Disconnected, reason);
+  }
+
+  #handleSignal(message: SignalMessage, videoCodecs: RTCRtpCodec[]) {
+    const { senderId, ...payload } = message;
+    if (senderId === this.localParticipant.identity) return;
+
+    if (payload.type === 'join') {
+      const isCurrentParticipant =
+        senderId === this.#remoteParticipant?.identity;
+      if (isCurrentParticipant) return;
+      // 1:1 only: a newcomer replaces the current participant.
+      this.#removeRemoteParticipant();
+      this.#send({ type: 'join' }); // let the newcomer discover us too
+      this.#addRemoteParticipant(senderId, videoCodecs);
+      return;
+    }
+
+    const participant = this.#remoteParticipant;
+    if (participant?.identity !== senderId) return;
+    if (payload.type === 'leave') return this.#removeRemoteParticipant();
+    participant.handleSignal(payload);
+  }
+
+  #addRemoteParticipant(identity: string, videoCodecs: RTCRtpCodec[]) {
+    const participant: RemoteParticipant = new RemoteParticipant({
+      identity,
+      localStream: this.localParticipant.stream!,
+      videoCodecs,
+      // Any deterministic tie-break works: both sides compute opposite results.
+      isPolite: this.localParticipant.identity > identity,
+      sendSignal: (payload) => this.#send(payload),
+      onTrackSubscribed: (stream) =>
+        this.emit(RoomEvent.TrackSubscribed, stream, participant),
+      onConnectionStateChanged: (state) =>
+        this.emit(RoomEvent.MediaConnectionStateChanged, state, participant),
+    });
+    this.#remoteParticipant = participant;
+    this.emit(RoomEvent.ParticipantConnected, participant);
+  }
+
+  #removeRemoteParticipant() {
+    const participant = this.#remoteParticipant;
+    if (!participant) return;
+    participant.close();
+    this.#remoteParticipant = null;
+    this.emit(RoomEvent.ParticipantDisconnected, participant);
+  }
+
+  #setState(state: ConnectionState) {
+    this.#state = state;
+    this.emit(RoomEvent.ConnectionStateChanged, state);
+  }
+
+  #send(payload: SignalPayload) {
+    this.#signaling?.send({
+      ...payload,
+      senderId: this.localParticipant.identity,
+    });
+  }
+}

@@ -9,11 +9,13 @@
     "noImplicitAny": true,
     "sourceMap": true,
     "resolveJsonModule": true,
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true
   },
   "include": [
     "src/**/*",
     "*.ts",
-    "*.mts"
+    "*.mts",
+    "server/*.ts"
   ]
 }

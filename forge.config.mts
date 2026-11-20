@@ -10,11 +10,24 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    // Re-sign after packaging edits Info.plist; macOS silently refuses the
+    // camera prompt for an app whose signature no longer matches.
+    // https://www.electronforge.io/guides/code-signing/code-signing-macos
+    // '-' is an ad-hoc signature, fine on this Mac only. Hardened
+    // Runtime is off because ad-hoc code has no Team ID, so library validation
+    // would refuse to load Electron Framework. Use a Developer ID identity with
+    // hardenedRuntime on (+ notarization) before distributing.
+    osxSign: {
+      identity: '-',
+      identityValidation: false,
+      optionsForFile: () => ({ hardenedRuntime: false }),
+    },
     // macOS shows these strings in the camera/mic consent prompt.
     // https://www.electronjs.org/docs/latest/api/system-preferences#systempreferencesaskformediaaccessmediatype-macos
     extendInfo: {
       NSCameraUsageDescription: 'CoffeeChat uses the camera for video calls.',
-      NSMicrophoneUsageDescription: 'CoffeeChat uses the microphone for video calls.',
+      NSMicrophoneUsageDescription:
+        'CoffeeChat uses the microphone for video calls.',
     },
   },
   rebuildConfig: {},
@@ -53,7 +66,12 @@ const config: ForgeConfig = {
     new FusesPlugin({
       version: FuseVersion.V1,
       [FuseV1Options.RunAsNode]: false,
-      [FuseV1Options.EnableCookieEncryption]: true,
+      // Off while builds are only ad-hoc signed: on macOS this fuse needs the
+      // Keychain, which re-prompts for every new signature and blocks all of
+      // the app's networking until answered. CoffeeChat stores no cookies.
+      // Turn back on together with Developer ID signing.
+      // https://www.electronjs.org/docs/latest/tutorial/fuses#cookieencryption
+      [FuseV1Options.EnableCookieEncryption]: false,
       [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
       [FuseV1Options.EnableNodeCliInspectArguments]: false,
       [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
