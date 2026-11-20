@@ -1,8 +1,25 @@
 import { useEffect, useState } from 'react';
 import { createLocalSignaling, type SignalMessage } from './signaling';
 
-// ponytail: STUN only. Add a TURN server for peers behind symmetric NAT.
-const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
+// STUN finds the public address (direct P2P). TURN relays media when P2P is
+// blocked (symmetric NAT, strict firewalls), so it is added only when configured.
+// https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/RTCPeerConnection#iceservers
+// ponytail: TURN credentials are baked into the build. Fetch short-lived
+// credentials from the signaling server once it exists.
+const { VITE_TURN_URLS, VITE_TURN_USERNAME, VITE_TURN_CREDENTIAL } = import.meta
+  .env;
+const ICE_SERVERS: RTCIceServer[] = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  ...(VITE_TURN_URLS
+    ? [
+        {
+          urls: VITE_TURN_URLS.split(','),
+          username: VITE_TURN_USERNAME,
+          credential: VITE_TURN_CREDENTIAL,
+        },
+      ]
+    : []),
+];
 
 // https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia
 const MEDIA_CONSTRAINTS: MediaStreamConstraints = {
