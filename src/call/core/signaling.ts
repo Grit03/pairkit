@@ -24,7 +24,7 @@ const CLOSE_CODE_ROOM_FULL = 4001;
 
 // Same machine only: lets two dev windows call each other without the server.
 const createLocalSignaling = (roomCode: string): SignalingChannel => {
-  const channel = new BroadcastChannel(`coffeechat:${roomCode}`);
+  const channel = new BroadcastChannel(`pairkit:${roomCode}`);
   return {
     send: (message) => channel.postMessage(message),
     subscribe: (onMessage) => {
