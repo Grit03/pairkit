@@ -14,8 +14,7 @@ export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
 export type DisconnectReason =
   | 'client-initiated'
   | 'room-full'
-  | 'signaling-lost'
-  | 'media-unavailable';
+  | 'signaling-lost';
 
 // Same names and string values as LiveKit's RoomEvent, plus
 // MediaConnectionStateChanged for our direct (P2P) media link.
@@ -55,7 +54,10 @@ type RoomEventCallbacks = {
 // RemoteParticipant connected to them. Single use: create a new Room to rejoin.
 export class Room extends Emitter<RoomEventCallbacks> {
   readonly localParticipant = new LocalParticipant({
-    onTrackPublished: () => this.emit(RoomEvent.LocalTrackPublished),
+    onTrackPublished: (track) => {
+      this.#remoteParticipant?.publishTrack(track);
+      this.emit(RoomEvent.LocalTrackPublished);
+    },
     onTrackMuteChanged: (source, isMuted) =>
       this.emit(
         isMuted ? RoomEvent.TrackMuted : RoomEvent.TrackUnmuted,
@@ -88,20 +90,17 @@ export class Room extends Emitter<RoomEventCallbacks> {
   async connect(roomCode: string) {
     this.#name = roomCode;
     this.#setState('connecting');
-    const prepared = await Promise.all([
-      this.localParticipant.publishCameraAndMicrophone(),
-      getPreferredVideoCodecs(),
-    ]).catch((error: unknown) => {
-      console.error(error);
-      return null;
-    });
-
+    // Camera and mic are not needed to join: they start off and are published
+    // when the user turns them on (see LocalParticipant.publishTrack).
+    const videoCodecs = await getPreferredVideoCodecs().catch(
+      (error: unknown) => {
+        console.error(error);
+        return []; // the browser's default codec order
+      },
+    );
     const wasDisconnectedMeanwhile = this.#state === 'disconnected';
-    if (wasDisconnectedMeanwhile)
-      return this.localParticipant.unpublishTracks();
-    if (!prepared) return this.#disconnect('media-unavailable');
+    if (wasDisconnectedMeanwhile) return;
 
-    const [, videoCodecs] = prepared;
     this.#signaling = createSignaling(roomCode);
     this.#signaling.subscribe(
       (message) => this.#handleSignal(message, videoCodecs),
@@ -155,7 +154,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
   #addRemoteParticipant(identity: string, videoCodecs: RTCRtpCodec[]) {
     const participant: RemoteParticipant = new RemoteParticipant({
       identity,
-      localStream: this.localParticipant.stream!,
+      localTracks: this.localParticipant.tracks,
       videoCodecs,
       // Any deterministic tie-break works: both sides compute opposite results.
       isPolite: this.localParticipant.identity > identity,

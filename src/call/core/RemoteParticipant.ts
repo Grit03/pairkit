@@ -3,7 +3,7 @@ import type { SignalPayload } from './signaling';
 
 type RemoteParticipantOptions = {
   identity: string;
-  localStream: MediaStream;
+  localTracks: MediaStreamTrack[];
   videoCodecs: RTCRtpCodec[];
   isPolite: boolean;
   sendSignal: (payload: SignalPayload) => void;
@@ -22,7 +22,7 @@ export class RemoteParticipant {
 
   constructor({
     identity,
-    localStream,
+    localTracks,
     videoCodecs,
     isPolite,
     sendSignal,
@@ -32,13 +32,20 @@ export class RemoteParticipant {
     this.identity = identity;
     this.#sendSignal = sendSignal;
     this.#connection = new PeerConnection({
-      localStream,
+      localTracks,
       videoCodecs,
       isPolite,
       sendSignal,
-      onRemoteStream: (stream) => {
-        this.#stream = stream;
-        onTrackSubscribed(stream);
+      // Their camera and mic may arrive at different times (each is turned on
+      // separately), so collect them into one stream. A new object each time
+      // lets React re-attach it.
+      onRemoteTrack: (track) => {
+        const otherTracks =
+          this.#stream
+            ?.getTracks()
+            .filter((current) => current.kind !== track.kind) ?? [];
+        this.#stream = new MediaStream([...otherTracks, track]);
+        onTrackSubscribed(this.#stream);
       },
       onStateChange: (state) => {
         this.#connectionState = state;
@@ -63,6 +70,11 @@ export class RemoteParticipant {
     if (height === this.#displayedVideoHeight) return;
     this.#displayedVideoHeight = height;
     this.#sendDisplayedVideoHeight();
+  }
+
+  // A camera or mic we turned on mid-call.
+  publishTrack(track: MediaStreamTrack) {
+    this.#connection.setLocalTrack(track);
   }
 
   handleSignal(payload: SignalPayload) {

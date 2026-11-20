@@ -629,3 +629,23 @@ input:focus-visible {
     font-size: 12px;
   }
 }
+
+/* ---------- Toast action ---------- */
+
+.toast-action {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+.toast-action:hover {
+  background: #3a3a41;
+}
+
+/* A device is opening (maybe behind an OS prompt). */
+.control:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
