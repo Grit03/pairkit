@@ -2,12 +2,16 @@ import {
   createContext,
   use,
   useCallback,
-  useEffect,
   useMemo,
-  useState,
   type ReactNode,
 } from 'react';
-import { usePeerCall, type CallStatus } from './usePeerCall';
+import type { CallSessionStatus } from './session/CallSession';
+import { useCallSession } from './useCallSession';
+import { useLocalMedia } from './useLocalMedia';
+import { useMiniWindow } from './useMiniWindow';
+
+// Until local media is ready its status wins; after that the session's does.
+type CallStatus = 'preparing' | 'unavailable' | CallSessionStatus;
 
 type CallContextValue = {
   state: {
@@ -26,9 +30,6 @@ type CallContextValue = {
   };
 };
 
-// Must match MINI_SIZE.height in main.ts.
-const MINI_WINDOW_HEIGHT = 203;
-
 const CallContext = createContext<CallContextValue | null>(null);
 
 const useCall = () => {
@@ -37,11 +38,6 @@ const useCall = () => {
     throw new Error('Call.* must be rendered inside <Call.Provider>');
   return context;
 };
-
-const setTracksEnabled = (
-  tracks: MediaStreamTrack[] | undefined,
-  isEnabled: boolean,
-) => tracks?.forEach((track) => (track.enabled = isEnabled));
 
 function CallProvider({
   roomCode,
@@ -52,58 +48,50 @@ function CallProvider({
   onLeave: () => void;
   children: ReactNode;
 }) {
-  const { localStream, remoteStream, status, requestRemoteMaxHeight } =
-    usePeerCall(roomCode);
-  const [isMicOn, setIsMicOn] = useState(true);
-  const [isCameraOn, setIsCameraOn] = useState(true);
-  const [isMini, setIsMini] = useState(false);
+  const media = useLocalMedia();
+  const miniWindow = useMiniWindow();
+  const session = useCallSession(roomCode, media.stream, {
+    // A small window needs fewer pixels: ask the other side to send less.
+    incomingVideoMaxHeight: miniWindow.videoHeightInDevicePixels,
+  });
 
-  // Muting disables the track (sends silence/black) without renegotiating.
-  const toggleMic = useCallback(() => {
-    setTracksEnabled(localStream?.getAudioTracks(), !isMicOn);
-    setIsMicOn(!isMicOn);
-  }, [localStream, isMicOn]);
-
-  const toggleCamera = useCallback(() => {
-    setTracksEnabled(localStream?.getVideoTracks(), !isCameraOn);
-    setIsCameraOn(!isCameraOn);
-  }, [localStream, isCameraOn]);
-
-  const toggleMini = useCallback(() => setIsMini((wasMini) => !wasMini), []);
-
-  useEffect(() => {
-    window.desktop.setMiniMode(isMini);
-    // Ask the peer for only the pixels the mini window can show.
-    requestRemoteMaxHeight(
-      isMini ? Math.round(MINI_WINDOW_HEIGHT * window.devicePixelRatio) : null,
-    );
-  }, [isMini, requestRemoteMaxHeight]);
-
-  // Restore the normal window if the call ends while floating.
-  useEffect(() => () => window.desktop.setMiniMode(false), []);
+  const status: CallStatus =
+    media.status === 'ready' ? session.status : media.status;
 
   const value = useMemo<CallContextValue>(
     () => ({
-      state: { localStream, remoteStream, status, isMicOn, isCameraOn, isMini },
-      actions: { toggleMic, toggleCamera, toggleMini, leave: onLeave },
+      state: {
+        localStream: media.stream,
+        remoteStream: session.remoteStream,
+        status,
+        isMicOn: media.isMicOn,
+        isCameraOn: media.isCameraOn,
+        isMini: miniWindow.isMini,
+      },
+      actions: {
+        toggleMic: media.toggleMic,
+        toggleCamera: media.toggleCamera,
+        toggleMini: miniWindow.toggleMini,
+        leave: onLeave,
+      },
     }),
     [
-      localStream,
-      remoteStream,
+      media.stream,
+      media.isMicOn,
+      media.isCameraOn,
+      media.toggleMic,
+      media.toggleCamera,
+      session.remoteStream,
       status,
-      isMicOn,
-      isCameraOn,
-      isMini,
-      toggleMic,
-      toggleCamera,
-      toggleMini,
+      miniWindow.isMini,
+      miniWindow.toggleMini,
       onLeave,
     ],
   );
 
   return (
     <CallContext value={value}>
-      <div className="call" data-mini={isMini}>
+      <div className="call" data-mini={miniWindow.isMini}>
         {children}
       </div>
     </CallContext>
@@ -160,7 +148,7 @@ const STATUS_LABELS: Partial<Record<CallStatus, string>> = {
   failed: '연결에 실패했어요',
   'room-full': '이미 두 명이 통화 중인 방이에요',
   'signaling-lost': '서버에 연결할 수 없어요',
-  error: '카메라나 마이크를 사용할 수 없어요',
+  unavailable: '카메라나 마이크를 사용할 수 없어요',
 };
 
 function Status() {
@@ -170,7 +158,7 @@ function Status() {
   return (
     <div className="call-status">
       <p>{label}</p>
-      {state.status === 'error' ? (
+      {state.status === 'unavailable' ? (
         <button onClick={window.desktop.openMediaSettings}>
           권한 설정 열기
         </button>

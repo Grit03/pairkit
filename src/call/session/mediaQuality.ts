@@ -26,7 +26,7 @@ const isHardwareEncodable = async (mimeType: string) => {
 // Codecs this device encodes in hardware go first (e.g. H.265 on Apple
 // silicon): better picture per bit and far less CPU. Negotiation falls back to
 // the next codec both peers support, so a peer without H.265 still connects.
-export const getPreferredVideoCodecs = async () => {
+const detectPreferredVideoCodecs = async () => {
   const codecs = RTCRtpReceiver.getCapabilities('video')?.codecs ?? [];
   const mimeTypes = [...new Set(codecs.map((codec) => codec.mimeType))].filter(
     (mimeType) => !AUXILIARY_CODEC_PATTERN.test(mimeType),
@@ -44,6 +44,11 @@ export const getPreferredVideoCodecs = async () => {
       Number(hardwareMimeTypes.has(a.mimeType)),
   );
 };
+
+// Hardware support doesn't change while the app runs: detect once.
+let preferredVideoCodecs: Promise<RTCRtpCodec[]> | null = null;
+export const getPreferredVideoCodecs = () =>
+  (preferredVideoCodecs ??= detectPreferredVideoCodecs());
 
 // https://developer.mozilla.org/en-US/docs/Web/API/RTCRtpTransceiver/setCodecPreferences
 export const preferVideoCodecs = (

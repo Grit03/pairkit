@@ -1,11 +1,12 @@
-export type SignalMessage = { senderId: string } & (
+export type SignalPayload =
   | { type: 'join' }
   | { type: 'leave' }
   | { type: 'description'; description: RTCSessionDescriptionInit }
   | { type: 'candidate'; candidate: RTCIceCandidateInit | null }
   // "Show me at most this tall" (null = no limit), sent by the viewer.
-  | { type: 'video-request'; maxHeight: number | null }
-);
+  | { type: 'video-request'; maxHeight: number | null };
+
+export type SignalMessage = SignalPayload & { senderId: string };
 
 export type SignalingCloseReason = 'room-full' | 'disconnected';
 
