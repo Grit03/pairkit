@@ -1,3 +1,4 @@
+import { ArrowRight, Video } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { DisconnectReason } from './call/core/Room';
 import { CallRoom } from './call/react/components/CallRoom';
@@ -15,18 +16,29 @@ function Lobby({ onJoin }: { onJoin: (roomCode: string) => void }) {
   };
 
   return (
-    <form className="lobby" onSubmit={handleSubmit}>
-      <h1>PairKit</h1>
-      <p>같은 방 코드를 입력한 사람과 1:1로 연결돼요.</p>
-      <input
-        aria-label="방 코드"
-        value={roomCode}
-        onChange={(event) => setRoomCode(event.target.value)}
-        maxLength={32}
-        autoFocus
-      />
-      <button type="submit">입장하기</button>
-    </form>
+    <main className="lobby">
+      <form className="lobby-card" onSubmit={handleSubmit}>
+        <div className="lobby-logo" aria-hidden>
+          <Video />
+        </div>
+        <h1>PairKit</h1>
+        <p>같은 방 코드를 입력한 사람과 1:1로 연결돼요.</p>
+        <label className="lobby-field">
+          <span>방 코드</span>
+          <input
+            value={roomCode}
+            onChange={(event) => setRoomCode(event.target.value)}
+            maxLength={32}
+            spellCheck={false}
+            autoFocus
+          />
+        </label>
+        <button type="submit" className="lobby-join">
+          입장하기
+          <ArrowRight aria-hidden />
+        </button>
+      </form>
+    </main>
   );
 }
 
