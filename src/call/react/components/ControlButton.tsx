@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes } from 'react';
 type ControlButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   // Shown as a tooltip and read by screen readers (icon-only button).
   label: string;
-  // 'off': a muted mic or stopped camera, tinted red like Discord/Meet.
+  // 'off': a muted mic or stopped camera, tinted red.
   // 'active': something you are sending that others see (screen share).
   tone?: 'default' | 'off' | 'active' | 'danger';
 };

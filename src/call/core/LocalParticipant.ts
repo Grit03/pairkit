@@ -1,7 +1,20 @@
-// Same names as LiveKit's Track.Source.
-export type TrackSource = 'microphone' | 'camera' | 'screen_share';
+import type { ScreenShareTracks } from './localTracks';
+
+// Where a track comes from.
+export type TrackSource =
+  | 'microphone'
+  | 'camera'
+  | 'screen_share'
+  | 'screen_share_audio';
 // The sources that are a physical device the user turns on and off.
-export type DeviceSource = Exclude<TrackSource, 'screen_share'>;
+export type DeviceSource = 'microphone' | 'camera';
+// What a screen share is made of: the picture and, optionally, the sound.
+export type ScreenShareSource = Exclude<TrackSource, DeviceSource>;
+
+export const isScreenShareSource = (
+  source: TrackSource,
+): source is ScreenShareSource =>
+  source === 'screen_share' || source === 'screen_share_audio';
 
 export type PublishedTrack = { source: TrackSource; track: MediaStreamTrack };
 
@@ -11,8 +24,7 @@ type LocalParticipantListeners = {
   onTrackMuteChanged: (source: TrackSource, isMuted: boolean) => void;
 };
 
-// This user: their camera, microphone and shared screen (LiveKit's
-// LocalParticipant). All start off: a device or a screen capture is opened
+// This user: their camera, microphone and shared screen. All start off: a device or a screen capture is opened
 // only when the user turns it on.
 export class LocalParticipant {
   readonly identity = crypto.randomUUID();
@@ -54,6 +66,10 @@ export class LocalParticipant {
     return this.#tracks.has('screen_share');
   }
 
+  get isScreenShareAudioEnabled() {
+    return this.#tracks.has('screen_share_audio');
+  }
+
   // Takes ownership of `track`: stops the track it replaces (e.g. another
   // camera), or the track itself when the room was already left.
   publishTrack(source: TrackSource, track: MediaStreamTrack) {
@@ -62,7 +78,7 @@ export class LocalParticipant {
     if (previous !== track) previous?.stop();
     track.enabled = true;
     this.#tracks.set(source, track);
-    if (source === 'screen_share') {
+    if (isScreenShareSource(source)) {
       // The OS "Stop sharing" control, or the shared window closing, ends the
       // capture without going through our button.
       // https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/ended_event
@@ -79,6 +95,22 @@ export class LocalParticipant {
     this.#listeners.onTrackMuteChanged(source, false);
   }
 
+  // The picture and its sound go up together and, through unpublishTrack,
+  // come down together.
+  // macOS without the System Audio Recording permission hands out a sound
+  // track that is already ended, with no error: it is stopped, not sent.
+  // Returns whether the sound is being shared.
+  // https://www.electronjs.org/docs/latest/api/desktop-capturer#macos-versions-142-or-higher
+  publishScreenShare({ video, audio }: ScreenShareTracks) {
+    this.publishTrack('screen_share', video);
+    if (audio?.readyState !== 'live') {
+      audio?.stop();
+      return false;
+    }
+    this.publishTrack('screen_share_audio', audio);
+    return true;
+  }
+
   // Stops the capture (releasing the screen recording indicator) and tells
   // the other side. `expected` guards against a late 'ended' of an old track.
   unpublishTrack(source: TrackSource, expected?: MediaStreamTrack) {
@@ -88,6 +120,8 @@ export class LocalParticipant {
     this.#tracks.delete(source);
     this.#updateStreams();
     this.#listeners.onTrackUnpublished(source);
+    // The sound belongs to the shared screen: it never outlives the picture.
+    if (source === 'screen_share') this.unpublishTrack('screen_share_audio');
   }
 
   // Disabling a track sends silence/black frames: no renegotiation needed.
@@ -109,7 +143,7 @@ export class LocalParticipant {
 
   #updateStreams() {
     const deviceTracks = this.tracks
-      .filter(({ source }) => source !== 'screen_share')
+      .filter(({ source }) => !isScreenShareSource(source))
       .map(({ track }) => track);
     this.#stream = deviceTracks.length ? new MediaStream(deviceTracks) : null;
     const screenTrack = this.#tracks.get('screen_share');

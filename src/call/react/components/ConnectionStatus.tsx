@@ -90,7 +90,7 @@ const getStatusView = ({
     : null;
 };
 
-// Mirrors LiveKit's ConnectionStateToast: what is going on, in the middle.
+// What the connection is doing, shown in the middle of the call.
 export function ConnectionStatus() {
   const roomState = useConnectionState();
   const disconnectReason = useDisconnectReason();

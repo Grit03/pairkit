@@ -17,9 +17,13 @@ const desktopApi = {
   // Screens and windows to share. Empty when macOS screen recording is off.
   getScreenSources: (): Promise<ScreenSourceList> =>
     ipcRenderer.invoke('get-screen-sources'),
-  // The next getDisplayMedia call captures this source.
-  chooseScreenSource: (sourceId: string): Promise<void> =>
-    ipcRenderer.invoke('choose-screen-source', sourceId),
+  // The next getDisplayMedia call captures this source, plus the computer's
+  // sound when withSystemAudio is set and the OS supports it.
+  chooseScreenSource: (
+    sourceId: string,
+    withSystemAudio: boolean,
+  ): Promise<void> =>
+    ipcRenderer.invoke('choose-screen-source', sourceId, withSystemAudio),
   relaunchApp: () => ipcRenderer.send('relaunch-app'),
 };
 

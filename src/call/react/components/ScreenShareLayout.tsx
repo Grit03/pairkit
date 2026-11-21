@@ -59,7 +59,7 @@ type ScreenShareLayoutProps = {
 
 // The call while a screen is shared. Focus view puts one tile on the stage
 // and the others in a strip beside it (not over it, so no camera ever
-// covers text on the screen), like LiveKit's FocusLayout + CarouselLayout.
+// covers text on the screen).
 export function ScreenShareLayout({
   tiles,
   focused,

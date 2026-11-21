@@ -2,7 +2,7 @@ import { PhoneOff } from 'lucide-react';
 import { useRoomContext } from '../RoomContext';
 import { ControlButton } from './ControlButton';
 
-// Mirrors LiveKit's <DisconnectButton>: the app reacts via CallRoom's onDisconnected.
+// Leaves the call; the app reacts via CallRoom's onDisconnected.
 export function DisconnectButton() {
   const room = useRoomContext();
   return (

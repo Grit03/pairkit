@@ -372,7 +372,7 @@ input:focus-visible {
 }
 
 /* ---------- Screen share layout ---------- */
-/* Discord-style tiles: each screen is a tile like a person. Focus view puts
+/* Tiles: each screen is a tile like a person. Focus view puts
    one tile on the stage and the rest in a strip beside it, never over it,
    so no camera covers text. Grid shows all at one size. */
 
@@ -523,7 +523,7 @@ input:focus-visible {
 }
 
 /* "You are sharing" pill in the header, with a one-click stop. Room info
-   sits on the left and live status on the right, like Discord's header. */
+   sits on the left and live status on the right. */
 .screen-share-badge {
   margin-left: auto;
   display: inline-flex;
@@ -1292,6 +1292,43 @@ input:focus-visible {
 .screen-picker-mode small {
   color: var(--muted);
   font-size: 12px;
+}
+
+.screen-picker-audio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.screen-picker-audio:has(input:checked) {
+  border-color: var(--accent);
+  background: rgb(200 135 90 / 0.1);
+}
+.screen-picker-audio > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.screen-picker-audio span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.screen-picker-audio strong {
+  font-size: 14px;
+}
+.screen-picker-audio small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.screen-picker-audio input {
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 .screen-picker-permission {

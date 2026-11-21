@@ -7,6 +7,11 @@ const VIDEO_MAX_BITRATE_BPS = 4_000_000;
 const VIDEO_MAX_FRAMERATE = 30;
 const VIDEO_MIN_BITRATE_BPS = 300_000;
 const AUXILIARY_CODEC_PATTERN = /rtx|red|ulpfec|flexfec/;
+// Opus runs at about 32 kbps unless told otherwise: fine for a voice, thin
+// for music or a video's soundtrack. 96 kbps is a common high-quality music
+// rate for mono Opus. maxBitrate alone raises the encoder's target
+// (no SDP change needed; measured in this Electron: 32 -> 129 kbps at 128k).
+const SCREEN_SHARE_AUDIO_MAX_BITRATE_BPS = 96_000;
 
 const isHardwareEncodable = async (mimeType: string) => {
   // https://developer.mozilla.org/en-US/docs/Web/API/MediaCapabilities/encodingInfo
@@ -76,8 +81,8 @@ type ScreenSharePreset = {
   degradationPreference: RTCDegradationPreference;
 };
 
-// Based on LiveKit's ScreenSharePresets (h1080fps15: 2.5 Mbps,
-// h1080fps30: 5 Mbps). 'text' goes up to 1440p so a 2560x1440 monitor is sent
+// Bitrates follow common screen share presets (1080p at 15 fps: 2.5 Mbps,
+// at 30 fps: 5 Mbps). 'text' goes up to 1440p so a 2560x1440 monitor is sent
 // at 1:1 and small type stays sharp; documents and code change rarely, so
 // 15 fps is plenty and keeps CPU low. Under pressure it drops frames, never
 // pixels (maintain-resolution), so text never turns to mush.
@@ -131,6 +136,7 @@ const buildParameters = (
     // Under congestion, keep the voice: a blurry face is fine, broken audio is not.
     encoding.priority = 'high';
     encoding.networkPriority = 'high';
+    if (isScreenShare) encoding.maxBitrate = SCREEN_SHARE_AUDIO_MAX_BITRATE_BPS;
     return parameters;
   }
 
@@ -156,6 +162,7 @@ const buildParameters = (
 };
 
 // Must run after negotiation: encodings are empty before that.
+// isScreenShare: the track is the shared screen or its sound.
 // receiverMaxHeight: how tall the peer actually shows this video (null = full).
 // Sending 1080p into a 360px mini window wastes bandwidth and both CPUs.
 export const applySenderLimits = async (

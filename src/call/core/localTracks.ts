@@ -77,14 +77,39 @@ const toMediaDeviceError = (source: TrackSource, error: unknown) => {
   return new MediaDeviceError(source, kind, { cause: error });
 };
 
+// The computer's sound as it is (music, video), so none of the voice
+// processing meant for a microphone. restrictOwnAudio (Screen Capture spec)
+// leaves out audio this app itself plays, i.e. the other person's voice,
+// which would otherwise go back to them as an echo. Not in TypeScript's DOM
+// types yet; Chromium lists it in getSupportedConstraints().
+// https://w3c.github.io/mediacapture-screen-share/#dom-mediatrackconstraintset-restrictownaudio
+const SYSTEM_AUDIO_CONSTRAINTS: MediaTrackConstraints & {
+  restrictOwnAudio: boolean;
+} = {
+  echoCancellation: false,
+  noiseSuppression: false,
+  autoGainControl: false,
+  restrictOwnAudio: true,
+};
+
+export type ScreenShareTracks = {
+  video: MediaStreamTrack;
+  // null when sound was not asked for or the OS gave none.
+  audio: MediaStreamTrack | null;
+};
+
 // Captures the screen or window the main process was told to hand out
-// (see setDisplayMediaRequestHandler in main.ts).
+// (see setDisplayMediaRequestHandler in main.ts), plus the computer's sound
+// when `withSystemAudio` is set and the main process agreed to it.
 // The max constraints make the capturer itself scale down a 4K/5K display,
 // before any frame reaches the encoder: less memory and CPU at every step.
 // The OS only delivers a new frame when something on screen changed, so a
 // still document costs almost nothing.
 // https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia
-export const createScreenShareTrack = async (mode: ScreenShareMode) => {
+export const createScreenShareTracks = async (
+  mode: ScreenShareMode,
+  withSystemAudio: boolean,
+): Promise<ScreenShareTracks> => {
   const preset = SCREEN_SHARE_PRESETS[mode];
   try {
     const stream = await navigator.mediaDevices.getDisplayMedia({
@@ -93,14 +118,15 @@ export const createScreenShareTrack = async (mode: ScreenShareMode) => {
         height: { max: preset.maxHeight },
         frameRate: { max: preset.maxFramerate },
       },
-      audio: false,
+      audio: withSystemAudio ? SYSTEM_AUDIO_CONSTRAINTS : false,
     });
-    const [track] = stream.getVideoTracks();
+    const [video] = stream.getVideoTracks();
+    const [audio = null] = stream.getAudioTracks();
     // Tells the encoder what it is looking at: 'text' turns on its screen
     // content tuning and keeps resolution over frame rate.
     // https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/contentHint
-    track.contentHint = preset.contentHint;
-    return track;
+    video.contentHint = preset.contentHint;
+    return { video, audio };
   } catch (error) {
     throw toMediaDeviceError('screen_share', error);
   }

@@ -25,6 +25,11 @@ export const getScreenShareErrorMessage = (error: unknown) =>
     ? '화면 기록 권한이 꺼져 있어요. 시스템 설정에서 PairKit을 허용해 주세요.'
     : '화면을 공유하지 못했어요. 다시 시도해 주세요.';
 
+// macOS gives no error when system audio recording is off: the sound track
+// just arrives already ended. The picture is still shared.
+export const SYSTEM_AUDIO_DENIED_MESSAGE =
+  '컴퓨터 소리 권한이 꺼져 있어 화면만 공유해요. 시스템 설정에서 PairKit의 시스템 오디오 녹음을 허용해 주세요.';
+
 export const getMediaErrorMessage = (source: DeviceSource, error: unknown) => {
   const name = SOURCE_NAMES[source];
   const kind = error instanceof MediaDeviceError ? error.kind : 'unknown';
@@ -40,7 +45,7 @@ export const getMediaErrorMessage = (source: DeviceSource, error: unknown) => {
   }
 };
 
-// Per-device camera settings, like Discord's video settings. Storage can be
+// Per-device camera settings. Storage can be
 // unavailable (blocked or cleared): then the defaults apply.
 const CAMERA_DEVICE_KEY = 'pairkit:camera-device-id';
 const ALWAYS_PREVIEW_KEY = 'pairkit:always-preview-camera';
@@ -83,3 +88,12 @@ export const loadScreenShareMode = (): ScreenShareMode =>
 
 export const saveScreenShareMode = (mode: ScreenShareMode) =>
   writeSetting(SCREEN_SHARE_MODE_KEY, mode);
+
+const SHARE_SYSTEM_AUDIO_KEY = 'pairkit:share-system-audio';
+
+// Off by default: sound is shared only when the user asks for it once.
+export const loadShareSystemAudio = () =>
+  readSetting(SHARE_SYSTEM_AUDIO_KEY) === 'true';
+
+export const saveShareSystemAudio = (shareSystemAudio: boolean) =>
+  writeSetting(SHARE_SYSTEM_AUDIO_KEY, String(shareSystemAudio));

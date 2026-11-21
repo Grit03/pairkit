@@ -15,7 +15,6 @@ export type SignalPayload =
   | { type: 'screen-share'; streamId: string; isSharing: boolean }
   // Camera off and mute only disable the track (it keeps sending black
   // frames and silence), so the receiver cannot tell from the media.
-  // Like LiveKit's TrackMuted signal.
   | {
       type: 'device-state';
       isCameraEnabled: boolean;

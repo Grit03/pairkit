@@ -27,7 +27,7 @@ type TrackToggleProps = {
   onTurnOn?: () => void;
 };
 
-// Mirrors LiveKit's <TrackToggle source={...} />.
+// The mic or camera on/off button.
 export function TrackToggle({ source, onTurnOn }: TrackToggleProps) {
   const { enabled, buttonProps } = useTrackToggle({ source });
   const track = TRACKS[source];

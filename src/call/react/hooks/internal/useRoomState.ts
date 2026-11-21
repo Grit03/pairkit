@@ -3,8 +3,7 @@ import type { Room, RoomEventName } from '../../../core/Room';
 import { useRoomContext } from '../../RoomContext';
 
 // Re-reads a value from the Room whenever one of `events` fires.
-// LiveKit does this with RxJS (useObservableState); React's built-in
-// useSyncExternalStore does the same job without the dependency.
+// React's built-in useSyncExternalStore does this without a state library.
 // https://react.dev/reference/react/useSyncExternalStore
 //
 // `events` must be a stable (module-level) array, and `read` must return a

@@ -10,7 +10,7 @@ const LOCAL_TRACK_EVENTS = [
   RoomEvent.Disconnected,
 ] as const;
 
-// Same shape as LiveKit's useLocalParticipant.
+// This user's tracks and whether each is on.
 export const useLocalParticipant = () => {
   const { localParticipant } = useRoomContext();
   const stream = useRoomState(

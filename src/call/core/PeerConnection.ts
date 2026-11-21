@@ -1,4 +1,8 @@
-import type { PublishedTrack, TrackSource } from './LocalParticipant';
+import {
+  isScreenShareSource,
+  type PublishedTrack,
+  type TrackSource,
+} from './LocalParticipant';
 import { applySenderLimits, preferVideoCodecs } from './mediaQuality';
 import type { SignalPayload } from './signaling';
 
@@ -54,8 +58,9 @@ export class PeerConnection {
   // One sender per source, so a shared screen never takes the camera's place.
   readonly #senders = new Map<TrackSource, RTCRtpSender>();
   readonly #outgoingVideoMaxHeights = new Map<VideoSource, number | null>();
-  // The screen is sent inside this (empty) stream so the other side can tell
-  // it from the camera: its id travels in the SDP as the track's msid.
+  // The screen (and its sound) is sent inside this (empty) stream so the
+  // other side can tell it from the camera and mic: its id travels in the SDP
+  // as the track's msid.
   // https://www.w3.org/TR/webrtc/#dom-rtcpeerconnection-addtrack
   readonly #screenStream = new MediaStream();
 
@@ -134,7 +139,7 @@ export class PeerConnection {
         .catch(console.error);
       return;
     }
-    const streams = source === 'screen_share' ? [this.#screenStream] : [];
+    const streams = isScreenShareSource(source) ? [this.#screenStream] : [];
     this.#senders.set(source, this.#connection.addTrack(track, ...streams));
     // Before the offer that onnegotiationneeded creates for this track.
     preferVideoCodecs(this.#connection, this.#videoCodecs);
@@ -154,10 +159,10 @@ export class PeerConnection {
     const sender = this.#senders.get(source);
     if (!sender || !this.isConnected) return;
     const maxHeight =
-      source === 'microphone'
-        ? null
-        : (this.#outgoingVideoMaxHeights.get(source) ?? null);
-    void applySenderLimits(sender, source === 'screen_share', maxHeight);
+      source === 'camera' || source === 'screen_share'
+        ? (this.#outgoingVideoMaxHeights.get(source) ?? null)
+        : null;
+    void applySenderLimits(sender, isScreenShareSource(source), maxHeight);
   }
 
   #applyAllSenderLimits() {

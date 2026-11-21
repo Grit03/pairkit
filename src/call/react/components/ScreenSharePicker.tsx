@@ -4,13 +4,19 @@ import {
   Monitor,
   RefreshCw,
   ShieldAlert,
+  Volume2,
   X,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ScreenShareMode } from '../../core/mediaQuality';
 import type { ScreenSource, ScreenSourceList } from '../../../preload';
-import { loadScreenShareMode, saveScreenShareMode } from '../localMedia';
+import {
+  loadScreenShareMode,
+  loadShareSystemAudio,
+  saveScreenShareMode,
+  saveShareSystemAudio,
+} from '../localMedia';
 
 type SourceKind = ScreenSource['kind'];
 
@@ -34,11 +40,15 @@ const MODES: { mode: ScreenShareMode; title: string; detail: string }[] = [
 ];
 
 type ScreenSharePickerProps = {
-  onConfirm: (sourceId: string, mode: ScreenShareMode) => void;
+  onConfirm: (
+    sourceId: string,
+    mode: ScreenShareMode,
+    withSystemAudio: boolean,
+  ) => void;
   onCancel: () => void;
 };
 
-// Discord-style picker: pick a whole screen or one window, and whether text
+// Picker: pick a whole screen or one window, and whether text
 // or motion matters more. Our own windows are never listed (see main.ts).
 export function ScreenSharePicker({
   onConfirm,
@@ -51,6 +61,8 @@ export function ScreenSharePicker({
   const [kind, setKind] = useState<SourceKind>('screen');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mode, setMode] = useState(loadScreenShareMode);
+  const [shareSystemAudio, setShareSystemAudio] =
+    useState(loadShareSystemAudio);
 
   // StrictMode runs this twice: open only once.
   useEffect(() => {
@@ -90,6 +102,9 @@ export function ScreenSharePicker({
     listing.status === 'ready' && listing.list.permission === 'denied';
   const canShare =
     selectedId !== null && sources.some(({ id }) => id === selectedId);
+  // macOS 14.2+ only (see canShareSystemAudio in main/screenSharing.ts).
+  const canShareSystemAudio =
+    listing.status === 'ready' && listing.list.canShareSystemAudio;
 
   // Loading is set here, in the event, not in the effect it triggers.
   // https://react.dev/learn/you-might-not-need-an-effect#sending-a-post-request
@@ -101,7 +116,8 @@ export function ScreenSharePicker({
   const share = (sourceId = selectedId) => {
     if (!sourceId) return;
     saveScreenShareMode(mode);
-    onConfirm(sourceId, mode);
+    if (canShareSystemAudio) saveShareSystemAudio(shareSystemAudio);
+    onConfirm(sourceId, mode, canShareSystemAudio && shareSystemAudio);
   };
 
   return createPortal(
@@ -228,6 +244,22 @@ export function ScreenSharePicker({
               </label>
             ))}
           </fieldset>
+
+          {canShareSystemAudio ? (
+            <label className="screen-picker-audio">
+              <Volume2 aria-hidden />
+              <span>
+                <strong>컴퓨터 소리도 공유</strong>
+                <small>영상, 음악 소리가 상대에게 들려요</small>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={shareSystemAudio}
+                onChange={(event) => setShareSystemAudio(event.target.checked)}
+              />
+            </label>
+          ) : null}
         </>
       )}
 

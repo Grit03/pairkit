@@ -1,7 +1,7 @@
 import { createContext, use } from 'react';
 import type { Room } from '../core/Room';
 
-// Mirrors LiveKit's context/room-context.ts.
+// The Room of the call, for every component inside <CallRoom>.
 export const RoomContext = createContext<Room | undefined>(undefined);
 
 export const useRoomContext = () => {

@@ -1,13 +1,16 @@
 import { useCallback, useState } from 'react';
 import { useToast } from '../../../ui/toast';
-import { createScreenShareTrack } from '../../core/localTracks';
+import { createScreenShareTracks } from '../../core/localTracks';
 import type { ScreenShareMode } from '../../core/mediaQuality';
-import { getScreenShareErrorMessage, isPermissionDenied } from '../localMedia';
+import {
+  getScreenShareErrorMessage,
+  isPermissionDenied,
+  SYSTEM_AUDIO_DENIED_MESSAGE,
+} from '../localMedia';
 import { useLocalParticipant } from './useLocalParticipant';
 
-// Screen share counterpart of useTrackToggle (LiveKit covers both with
-// useTrackToggle({ source: Track.Source.ScreenShare })). Starting needs a
-// source from the picker, so it is a separate call from stopping.
+// Screen share counterpart of useTrackToggle. Starting needs a source from
+// the picker, so it is a separate call from stopping.
 export const useScreenShareToggle = () => {
   const { localParticipant, isScreenShareEnabled } = useLocalParticipant();
   const showToast = useToast();
@@ -15,14 +18,24 @@ export const useScreenShareToggle = () => {
   const [isPending, setIsPending] = useState(false);
 
   const start = useCallback(
-    async (sourceId: string, mode: ScreenShareMode) => {
+    async (
+      sourceId: string,
+      mode: ScreenShareMode,
+      withSystemAudio: boolean,
+    ) => {
       setIsPending(true);
       try {
-        await window.desktop.chooseScreenSource(sourceId);
-        localParticipant.publishTrack(
-          'screen_share',
-          await createScreenShareTrack(mode),
+        await window.desktop.chooseScreenSource(sourceId, withSystemAudio);
+        const isAudioShared = localParticipant.publishScreenShare(
+          await createScreenShareTracks(mode, withSystemAudio),
         );
+        // The picture is shared either way; say why there is no sound.
+        if (withSystemAudio && !isAudioShared) {
+          showToast(SYSTEM_AUDIO_DENIED_MESSAGE, 'error', {
+            label: '설정 열기',
+            onClick: () => window.desktop.openMediaSettings('screen'),
+          });
+        }
       } catch (error) {
         console.error(error);
         showToast(
