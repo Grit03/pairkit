@@ -179,6 +179,15 @@ input:focus-visible {
   inset: 0;
 }
 
+/* Camera off: their track still sends black frames, so hide it and show
+   the same placeholder as the self view. */
+.remote-tile[data-camera-off='true'] {
+  background: var(--surface-2);
+}
+.remote-tile[data-camera-off='true'] .remote-video {
+  visibility: hidden;
+}
+
 .remote-video {
   display: block;
   width: 100%;

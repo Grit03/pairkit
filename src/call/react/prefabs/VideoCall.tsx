@@ -7,12 +7,11 @@ import {
 import { useRef } from 'react';
 import { CallHeader } from '../components/CallHeader';
 import { CameraToggle } from '../components/CameraToggle';
-import { ConnectionStatus } from '../components/ConnectionStatus';
 import { ControlButton } from '../components/ControlButton';
 import { DisconnectButton } from '../components/DisconnectButton';
 import { LocalVideo } from '../components/LocalVideo';
+import { RemoteCamera } from '../components/RemoteCamera';
 import { RemoteScreenShare } from '../components/RemoteScreenShare';
-import { RemoteVideo } from '../components/RemoteVideo';
 import { ScreenShareToggle } from '../components/ScreenShareToggle';
 import { TrackToggle } from '../components/TrackToggle';
 import { useIdle } from '../hooks/useIdle';
@@ -65,10 +64,7 @@ export function VideoCall() {
       data-layout={layout}
     >
       {isViewingScreen ? <RemoteScreenShare /> : null}
-      <div className="remote-tile">
-        <RemoteVideo />
-        <ConnectionStatus />
-      </div>
+      <RemoteCamera />
       <LocalVideo />
       <CallHeader />
       <div className="call-controls" role="toolbar" aria-label="통화 제어">
