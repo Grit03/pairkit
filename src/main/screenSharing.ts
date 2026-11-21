@@ -70,8 +70,10 @@ const isAtLeast = (version: string, minimum: number[]) => {
   return true;
 };
 
-// macOS only for now. Windows loopback also captures our own call audio
-// (the other person's voice), which would echo back to them.
+// macOS only for now: it is the only platform this was tested on. Echo is
+// not the reason: restrictOwnAudio (see localTracks.ts) already leaves out
+// the sound PairKit itself plays. Windows also supports 'loopback'; enable it
+// here once sharing with sound has been checked there.
 const canShareSystemAudio = () =>
   process.platform === 'darwin' &&
   isAtLeast(process.getSystemVersion(), MAC_SYSTEM_AUDIO_MIN_VERSION);
