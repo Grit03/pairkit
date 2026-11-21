@@ -162,7 +162,7 @@ export class PeerConnection {
       source === 'camera' || source === 'screen_share'
         ? (this.#outgoingVideoMaxHeights.get(source) ?? null)
         : null;
-    void applySenderLimits(sender, source === 'screen_share', maxHeight);
+    void applySenderLimits(sender, isScreenShareSource(source), maxHeight);
   }
 
   #applyAllSenderLimits() {
