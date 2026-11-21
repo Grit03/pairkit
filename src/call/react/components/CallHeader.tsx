@@ -2,6 +2,7 @@ import { Check, Copy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useToast } from '../../../ui/toast';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
+import { useScreenShareToggle } from '../hooks/useScreenShareToggle';
 import { useRoomContext } from '../RoomContext';
 
 const COPIED_FEEDBACK_MS = 1500;
@@ -81,12 +82,30 @@ function CallTimer() {
   );
 }
 
-// Top strip: what room you're in and how long you've been talking.
+// A clear "you are live" state with a one-click stop, like KakaoTalk's
+// "내 화면을 공유하고 있습니다" bar and Meet's "You are presenting".
+function ScreenShareBadge() {
+  const { enabled, stop } = useScreenShareToggle();
+  if (!enabled) return null;
+  return (
+    <span className="screen-share-badge" role="status">
+      <span className="screen-share-badge-dot" aria-hidden />내 화면을 공유하고
+      있어요
+      <button type="button" onClick={stop}>
+        중지
+      </button>
+    </span>
+  );
+}
+
+// Top strip: what room you're in, how long you've been talking, and
+// whether your screen is going out.
 export function CallHeader() {
   return (
     <header className="call-header">
       <RoomCodeBadge />
       <CallTimer />
+      <ScreenShareBadge />
     </header>
   );
 }

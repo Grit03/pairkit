@@ -4,12 +4,13 @@ import { useRoomState } from './internal/useRoomState';
 
 const LOCAL_TRACK_EVENTS = [
   RoomEvent.LocalTrackPublished,
+  RoomEvent.LocalTrackUnpublished,
   RoomEvent.TrackMuted,
   RoomEvent.TrackUnmuted,
   RoomEvent.Disconnected,
 ] as const;
 
-// Same shape as LiveKit's useLocalParticipant (minus screen share).
+// Same shape as LiveKit's useLocalParticipant.
 export const useLocalParticipant = () => {
   const { localParticipant } = useRoomContext();
   const stream = useRoomState(
@@ -24,6 +25,21 @@ export const useLocalParticipant = () => {
     LOCAL_TRACK_EVENTS,
     (room) => room.localParticipant.isCameraEnabled,
   );
+  const isScreenShareEnabled = useRoomState(
+    LOCAL_TRACK_EVENTS,
+    (room) => room.localParticipant.isScreenShareEnabled,
+  );
+  const screenShareStream = useRoomState(
+    LOCAL_TRACK_EVENTS,
+    (room) => room.localParticipant.screenShareStream,
+  );
 
-  return { localParticipant, stream, isMicrophoneEnabled, isCameraEnabled };
+  return {
+    localParticipant,
+    stream,
+    isMicrophoneEnabled,
+    isCameraEnabled,
+    isScreenShareEnabled,
+    screenShareStream,
+  };
 };

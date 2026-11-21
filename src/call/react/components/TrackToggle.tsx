@@ -1,10 +1,10 @@
 import { Mic, MicOff, Video, VideoOff, type LucideIcon } from 'lucide-react';
-import type { TrackSource } from '../../core/LocalParticipant';
+import type { DeviceSource } from '../../core/LocalParticipant';
 import { useTrackToggle } from '../hooks/useTrackToggle';
 import { ControlButton } from './ControlButton';
 
 const TRACKS: Record<
-  TrackSource,
+  DeviceSource,
   { on: LucideIcon; off: LucideIcon; turnOff: string; turnOn: string }
 > = {
   microphone: {
@@ -22,7 +22,7 @@ const TRACKS: Record<
 };
 
 type TrackToggleProps = {
-  source: TrackSource;
+  source: DeviceSource;
   // Replaces the default turn-on, e.g. to show a camera preview first.
   onTurnOn?: () => void;
 };

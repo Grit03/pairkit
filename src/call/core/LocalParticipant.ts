@@ -1,30 +1,44 @@
-export type TrackSource = 'microphone' | 'camera';
+// Same names as LiveKit's Track.Source.
+export type TrackSource = 'microphone' | 'camera' | 'screen_share';
+// The sources that are a physical device the user turns on and off.
+export type DeviceSource = Exclude<TrackSource, 'screen_share'>;
+
+export type PublishedTrack = { source: TrackSource; track: MediaStreamTrack };
 
 type LocalParticipantListeners = {
-  onTrackPublished: (track: MediaStreamTrack) => void;
+  onTrackPublished: (source: TrackSource, track: MediaStreamTrack) => void;
+  onTrackUnpublished: (source: TrackSource) => void;
   onTrackMuteChanged: (source: TrackSource, isMuted: boolean) => void;
 };
 
-// This user: their camera and microphone (LiveKit's LocalParticipant).
-// Both start off: a device is opened only when the user turns it on.
+// This user: their camera, microphone and shared screen (LiveKit's
+// LocalParticipant). All start off: a device or a screen capture is opened
+// only when the user turns it on.
 export class LocalParticipant {
   readonly identity = crypto.randomUUID();
   readonly #listeners: LocalParticipantListeners;
   readonly #tracks = new Map<TrackSource, MediaStreamTrack>();
   #stream: MediaStream | null = null;
+  #screenShareStream: MediaStream | null = null;
   #isClosed = false;
 
   constructor(listeners: LocalParticipantListeners) {
     this.#listeners = listeners;
   }
 
-  // A new MediaStream whenever a track is added, so React sees the change.
+  // Camera and mic only, for the self view. A new MediaStream whenever a
+  // track is added, so React sees the change.
   get stream() {
     return this.#stream;
   }
 
-  get tracks() {
-    return [...this.#tracks.values()];
+  // Kept apart from `stream`: the self view never shows the shared screen.
+  get screenShareStream() {
+    return this.#screenShareStream;
+  }
+
+  get tracks(): PublishedTrack[] {
+    return [...this.#tracks].map(([source, track]) => ({ source, track }));
   }
 
   // Read from the tracks themselves, so there is no second copy to drift.
@@ -36,6 +50,10 @@ export class LocalParticipant {
     return this.#tracks.get('camera')?.enabled ?? false;
   }
 
+  get isScreenShareEnabled() {
+    return this.#tracks.has('screen_share');
+  }
+
   // Takes ownership of `track`: stops the track it replaces (e.g. another
   // camera), or the track itself when the room was already left.
   publishTrack(source: TrackSource, track: MediaStreamTrack) {
@@ -44,14 +62,37 @@ export class LocalParticipant {
     if (previous !== track) previous?.stop();
     track.enabled = true;
     this.#tracks.set(source, track);
-    this.#stream = new MediaStream(this.tracks);
-    this.#listeners.onTrackPublished(track);
+    if (source === 'screen_share') {
+      // The OS "Stop sharing" control, or the shared window closing, ends the
+      // capture without going through our button.
+      // https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/ended_event
+      track.addEventListener(
+        'ended',
+        () => this.unpublishTrack(source, track),
+        {
+          once: true,
+        },
+      );
+    }
+    this.#updateStreams();
+    this.#listeners.onTrackPublished(source, track);
     this.#listeners.onTrackMuteChanged(source, false);
+  }
+
+  // Stops the capture (releasing the screen recording indicator) and tells
+  // the other side. `expected` guards against a late 'ended' of an old track.
+  unpublishTrack(source: TrackSource, expected?: MediaStreamTrack) {
+    const track = this.#tracks.get(source);
+    if (!track || (expected && track !== expected)) return;
+    track.stop();
+    this.#tracks.delete(source);
+    this.#updateStreams();
+    this.#listeners.onTrackUnpublished(source);
   }
 
   // Disabling a track sends silence/black frames: no renegotiation needed.
   // Returns false when nothing is published yet (publishTrack first).
-  setTrackEnabled(source: TrackSource, enabled: boolean) {
+  setTrackEnabled(source: DeviceSource, enabled: boolean) {
     const track = this.#tracks.get(source);
     if (!track) return false;
     track.enabled = enabled;
@@ -64,5 +105,16 @@ export class LocalParticipant {
   unpublishTracks() {
     this.#isClosed = true;
     for (const track of this.#tracks.values()) track.stop();
+  }
+
+  #updateStreams() {
+    const deviceTracks = this.tracks
+      .filter(({ source }) => source !== 'screen_share')
+      .map(({ track }) => track);
+    this.#stream = deviceTracks.length ? new MediaStream(deviceTracks) : null;
+    const screenTrack = this.#tracks.get('screen_share');
+    this.#screenShareStream = screenTrack
+      ? new MediaStream([screenTrack])
+      : null;
   }
 }

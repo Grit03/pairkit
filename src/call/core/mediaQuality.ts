@@ -62,36 +62,126 @@ export const preferVideoCodecs = (
   }
 };
 
-// Must run after negotiation: encodings are empty before that.
-// receiverMaxHeight: how tall the peer actually shows our video (null = full).
-// Sending 1080p into a 360px mini window wastes bandwidth and both CPUs.
-export const applySenderLimits = async (
-  connection: RTCPeerConnection,
+export type ScreenShareMode = 'text' | 'motion';
+
+type ScreenSharePreset = {
+  maxWidth: number;
+  maxHeight: number;
+  maxFramerate: number;
+  maxBitrate: number;
+  // https://www.w3.org/TR/mst-content-hint/
+  contentHint: 'text' | 'motion';
+  // What the encoder gives up first when the network or CPU can't keep up.
+  // https://w3c.github.io/webrtc-pc/#dom-rtcdegradationpreference
+  degradationPreference: RTCDegradationPreference;
+};
+
+// Based on LiveKit's ScreenSharePresets (h1080fps15: 2.5 Mbps,
+// h1080fps30: 5 Mbps). 'text' goes up to 1440p so a 2560x1440 monitor is sent
+// at 1:1 and small type stays sharp; documents and code change rarely, so
+// 15 fps is plenty and keeps CPU low. Under pressure it drops frames, never
+// pixels (maintain-resolution), so text never turns to mush.
+// 'motion' (video, animations) trades the other way.
+export const SCREEN_SHARE_PRESETS: Record<ScreenShareMode, ScreenSharePreset> =
+  {
+    text: {
+      maxWidth: 2560,
+      maxHeight: 1440,
+      maxFramerate: 15,
+      maxBitrate: 3_500_000,
+      contentHint: 'text',
+      degradationPreference: 'maintain-resolution',
+    },
+    motion: {
+      maxWidth: 1920,
+      maxHeight: 1080,
+      maxFramerate: 30,
+      maxBitrate: 5_000_000,
+      contentHint: 'motion',
+      degradationPreference: 'maintain-framerate',
+    },
+  };
+
+export const getScreenShareMode = (track: MediaStreamTrack): ScreenShareMode =>
+  track.contentHint === 'motion' ? 'motion' : 'text';
+
+// How much to shrink so the peer gets no more rows than it shows.
+const getDownscale = (
+  track: MediaStreamTrack,
   receiverMaxHeight: number | null,
 ) => {
-  for (const sender of connection.getSenders()) {
-    if (!sender.track) continue;
-    const parameters = sender.getParameters();
-    const [encoding] = parameters.encodings;
-    if (!encoding) continue;
-    if (sender.track.kind === 'video') {
-      // Same approach as MDN's setParameters example (scaleResolutionDownBy >= 1).
-      const captureHeight = sender.track.getSettings().height ?? 0;
-      const scale = receiverMaxHeight
-        ? Math.max(captureHeight / receiverMaxHeight, 1)
-        : 1;
-      encoding.scaleResolutionDownBy = scale;
-      // Bitrate needs scale with pixel count (width x height).
-      encoding.maxBitrate = Math.max(
-        Math.round(VIDEO_MAX_BITRATE_BPS / scale ** 2),
-        VIDEO_MIN_BITRATE_BPS,
-      );
-      encoding.maxFramerate = VIDEO_MAX_FRAMERATE;
-    } else {
-      // Under congestion, keep the voice: a blurry face is fine, broken audio is not.
-      encoding.priority = 'high';
-      encoding.networkPriority = 'high';
-    }
-    await sender.setParameters(parameters).catch(console.error);
+  const captureHeight = track.getSettings().height ?? 0;
+  return receiverMaxHeight ? Math.max(captureHeight / receiverMaxHeight, 1) : 1;
+};
+
+// Fresh parameters each call: setParameters only accepts the transactionId
+// of the latest getParameters.
+const buildParameters = (
+  sender: RTCRtpSender,
+  track: MediaStreamTrack,
+  isScreenShare: boolean,
+  receiverMaxHeight: number | null,
+  withDegradationPreference: boolean,
+) => {
+  const parameters = sender.getParameters();
+  const [encoding] = parameters.encodings;
+  if (!encoding) return null;
+
+  if (track.kind === 'audio') {
+    // Under congestion, keep the voice: a blurry face is fine, broken audio is not.
+    encoding.priority = 'high';
+    encoding.networkPriority = 'high';
+    return parameters;
+  }
+
+  // Same approach as MDN's setParameters example (scaleResolutionDownBy >= 1).
+  const scale = getDownscale(track, receiverMaxHeight);
+  const preset = isScreenShare
+    ? SCREEN_SHARE_PRESETS[getScreenShareMode(track)]
+    : null;
+  encoding.scaleResolutionDownBy = scale;
+  // Bitrate needs scale with pixel count (width x height).
+  encoding.maxBitrate = Math.max(
+    Math.round((preset?.maxBitrate ?? VIDEO_MAX_BITRATE_BPS) / scale ** 2),
+    VIDEO_MIN_BITRATE_BPS,
+  );
+  encoding.maxFramerate = preset?.maxFramerate ?? VIDEO_MAX_FRAMERATE;
+  if (preset) {
+    // The shared screen is what both people are looking at.
+    encoding.priority = 'high';
+    if (withDegradationPreference)
+      parameters.degradationPreference = preset.degradationPreference;
+  }
+  return parameters;
+};
+
+// Must run after negotiation: encodings are empty before that.
+// receiverMaxHeight: how tall the peer actually shows this video (null = full).
+// Sending 1080p into a 360px mini window wastes bandwidth and both CPUs.
+export const applySenderLimits = async (
+  sender: RTCRtpSender,
+  isScreenShare: boolean,
+  receiverMaxHeight: number | null,
+) => {
+  const track = sender.track;
+  if (!track) return;
+  const build = (withDegradationPreference: boolean) =>
+    buildParameters(
+      sender,
+      track,
+      isScreenShare,
+      receiverMaxHeight,
+      withDegradationPreference,
+    );
+  const parameters = build(true);
+  if (!parameters) return;
+  try {
+    await sender.setParameters(parameters);
+  } catch (error) {
+    // A browser that can't change degradationPreference still gets the rest;
+    // the track's contentHint alone already picks the same trade-off.
+    if (!parameters.degradationPreference) return console.error(error);
+    const fallback = build(false);
+    if (fallback) await sender.setParameters(fallback).catch(console.error);
   }
 };

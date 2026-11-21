@@ -10,6 +10,7 @@ import {
 } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
+import { setupScreenSharingMain } from './main/screenSharing';
 
 // Windows installer shortcut handling (Forge template).
 if (started) app.quit();
@@ -93,6 +94,9 @@ ipcMain.handle('set-mini-mode', (event, isMini: unknown) => {
 type MediaSource = 'camera' | 'microphone';
 const isMediaSource = (value: unknown): value is MediaSource =>
   value === 'camera' || value === 'microphone';
+type SettingsSource = MediaSource | 'screen';
+const isSettingsSource = (value: unknown): value is SettingsSource =>
+  isMediaSource(value) || value === 'screen';
 
 // Asked when the user turns the camera or mic on, not at launch: joining a
 // room needs neither. macOS shows its consent prompt only the first time.
@@ -118,13 +122,16 @@ ipcMain.handle('request-media-access', async (event, source: unknown) => {
 // A denied camera/mic can only be re-enabled in OS settings.
 // https://www.electronjs.org/docs/latest/api/shell#shellopenexternalurl-options
 const MEDIA_SETTINGS_URLS: Partial<
-  Record<NodeJS.Platform, Record<MediaSource, string>>
+  Record<NodeJS.Platform, Partial<Record<SettingsSource, string>>>
 > = {
   darwin: {
     camera:
       'x-apple.systempreferences:com.apple.preference.security?Privacy_Camera',
     microphone:
       'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
+    // "Screen & System Audio Recording" (Screen Recording before macOS 15).
+    screen:
+      'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
   },
   win32: {
     camera: 'ms-settings:privacy-webcam',
@@ -133,7 +140,8 @@ const MEDIA_SETTINGS_URLS: Partial<
 };
 
 ipcMain.on('open-media-settings', (event, source: unknown) => {
-  if (!isMediaSource(source) || !isAppUrl(event.senderFrame?.url ?? '')) return;
+  if (!isSettingsSource(source) || !isAppUrl(event.senderFrame?.url ?? ''))
+    return;
   const settingsUrl = MEDIA_SETTINGS_URLS[process.platform]?.[source];
   if (settingsUrl) shell.openExternal(settingsUrl);
 });
@@ -143,7 +151,14 @@ app.whenReady().then(() => {
   // navigator.clipboard.writeText) for our own page. Electron approves all
   // permission requests when no handler is set.
   // https://www.electronjs.org/docs/latest/api/session#sessetpermissionrequesthandlerhandler
-  const ALLOWED_PERMISSIONS = new Set(['media', 'clipboard-sanitized-write']);
+  // display-capture: getDisplayMedia (the source itself is still picked in
+  // setDisplayMediaRequestHandler). fullscreen: viewing a shared screen.
+  const ALLOWED_PERMISSIONS = new Set([
+    'media',
+    'clipboard-sanitized-write',
+    'display-capture',
+    'fullscreen',
+  ]);
   session.defaultSession.setPermissionRequestHandler(
     (_webContents, permission, callback, details) => {
       callback(
@@ -151,6 +166,8 @@ app.whenReady().then(() => {
       );
     },
   );
+
+  setupScreenSharingMain(isAppUrl);
 
   createWindow();
   // In development a second window opens so two peers can call each other on

@@ -7,7 +7,7 @@ import { VideoTrack } from './VideoTrack';
 export function RemoteVideo() {
   const { remoteParticipant, stream } = useRemoteParticipant();
   const videoRef = useRef<HTMLVideoElement>(null);
-  useAdaptiveStream(videoRef, remoteParticipant);
+  useAdaptiveStream(videoRef, remoteParticipant, 'camera');
 
   return (
     <VideoTrack stream={stream} className="remote-video" videoRef={videoRef} />

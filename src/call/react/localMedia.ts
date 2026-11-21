@@ -1,15 +1,16 @@
-import type { TrackSource } from '../core/LocalParticipant';
+import type { DeviceSource } from '../core/LocalParticipant';
 import { createLocalTrack, MediaDeviceError } from '../core/localTracks';
+import type { ScreenShareMode } from '../core/mediaQuality';
 
 // Checks the OS permission first (macOS asks here, the first time), then
 // opens the device. Called when the user turns a device on, never at join.
-export const acquireTrack = async (source: TrackSource, deviceId?: string) => {
+export const acquireTrack = async (source: DeviceSource, deviceId?: string) => {
   const isAllowed = await window.desktop.requestMediaAccess(source);
   if (!isAllowed) throw new MediaDeviceError(source, 'permission-denied');
   return createLocalTrack(source, deviceId);
 };
 
-const SOURCE_NAMES: Record<TrackSource, string> = {
+const SOURCE_NAMES: Record<DeviceSource, string> = {
   camera: '카메라',
   microphone: '마이크',
 };
@@ -17,7 +18,14 @@ const SOURCE_NAMES: Record<TrackSource, string> = {
 export const isPermissionDenied = (error: unknown) =>
   error instanceof MediaDeviceError && error.kind === 'permission-denied';
 
-export const getMediaErrorMessage = (source: TrackSource, error: unknown) => {
+// getDisplayMedia fails mostly when macOS screen recording is off, or the
+// chosen window closed between picking and capturing.
+export const getScreenShareErrorMessage = (error: unknown) =>
+  isPermissionDenied(error)
+    ? '화면 기록 권한이 꺼져 있어요. 시스템 설정에서 PairKit을 허용해 주세요.'
+    : '화면을 공유하지 못했어요. 다시 시도해 주세요.';
+
+export const getMediaErrorMessage = (source: DeviceSource, error: unknown) => {
   const name = SOURCE_NAMES[source];
   const kind = error instanceof MediaDeviceError ? error.kind : 'unknown';
   switch (kind) {
@@ -66,3 +74,12 @@ export const loadAlwaysPreviewCamera = () =>
 
 export const saveAlwaysPreviewCamera = (alwaysPreview: boolean) =>
   writeSetting(ALWAYS_PREVIEW_KEY, String(alwaysPreview));
+
+const SCREEN_SHARE_MODE_KEY = 'pairkit:screen-share-mode';
+
+// Text first by default: sharing code and documents is the common case.
+export const loadScreenShareMode = (): ScreenShareMode =>
+  readSetting(SCREEN_SHARE_MODE_KEY) === 'motion' ? 'motion' : 'text';
+
+export const saveScreenShareMode = (mode: ScreenShareMode) =>
+  writeSetting(SCREEN_SHARE_MODE_KEY, mode);

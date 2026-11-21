@@ -98,7 +98,7 @@ export function CameraPreviewDialog({
   return createPortal(
     <dialog
       ref={dialogRef}
-      className="camera-preview"
+      className="dialog"
       aria-labelledby={titleId}
       onClose={onCancel}
       // A click on the dialog element itself is a click on the backdrop.
@@ -106,11 +106,11 @@ export function CameraPreviewDialog({
         if (event.target === event.currentTarget) onCancel();
       }}
     >
-      <header className="camera-preview-header">
+      <header className="dialog-header">
         <h2 id={titleId}>비디오 설정</h2>
         <button
           type="button"
-          className="camera-preview-close"
+          className="dialog-icon-button"
           onClick={onCancel}
           aria-label="닫기"
         >
@@ -128,7 +128,7 @@ export function CameraPreviewDialog({
         ) : null}
         {preview.status === 'loading' ? (
           <LoaderCircle
-            className="camera-preview-spinner"
+            className="dialog-spinner"
             aria-label="카메라 여는 중"
           />
         ) : null}
@@ -136,7 +136,7 @@ export function CameraPreviewDialog({
           <div className="camera-preview-error" role="alert">
             <VideoOff aria-hidden />
             <p>{getMediaErrorMessage('camera', preview.error)}</p>
-            <div className="camera-preview-error-actions">
+            <div className="dialog-actions">
               {isPermissionDenied(preview.error) ? (
                 <button
                   type="button"
@@ -193,17 +193,13 @@ export function CameraPreviewDialog({
         />
       </label>
 
-      <footer className="camera-preview-footer">
-        <button
-          type="button"
-          className="camera-preview-secondary"
-          onClick={onCancel}
-        >
+      <footer className="dialog-footer">
+        <button type="button" className="dialog-secondary" onClick={onCancel}>
           취소
         </button>
         <button
           type="button"
-          className="camera-preview-primary"
+          className="dialog-primary"
           onClick={confirm}
           disabled={preview.status !== 'ready'}
         >

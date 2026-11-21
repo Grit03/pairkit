@@ -1,3 +1,4 @@
+import type { PublishedTrack, TrackSource } from './LocalParticipant';
 import { applySenderLimits, preferVideoCodecs } from './mediaQuality';
 import type { SignalPayload } from './signaling';
 
@@ -26,13 +27,16 @@ export type PeerSignal = Extract<
   { type: 'description' | 'candidate' }
 >;
 
+export type VideoSource = Extract<TrackSource, 'camera' | 'screen_share'>;
+
 type PeerConnectionOptions = {
-  localTracks: MediaStreamTrack[];
+  localTracks: PublishedTrack[];
   videoCodecs: RTCRtpCodec[];
   // Perfect negotiation needs exactly one side to yield on offer collisions.
   isPolite: boolean;
   sendSignal: (signal: PeerSignal) => void;
-  onRemoteTrack: (track: MediaStreamTrack) => void;
+  // streamId: the msid the sender put the track in (see screenStreamId).
+  onRemoteTrack: (track: MediaStreamTrack, streamId: string) => void;
   onStateChange: (state: RTCPeerConnectionState) => void;
 };
 
@@ -47,7 +51,13 @@ export class PeerConnection {
   #isMakingOffer = false;
   #isIgnoringOffer = false;
   #isSettingRemoteAnswerPending = false;
-  #outgoingVideoMaxHeight: number | null = null;
+  // One sender per source, so a shared screen never takes the camera's place.
+  readonly #senders = new Map<TrackSource, RTCRtpSender>();
+  readonly #outgoingVideoMaxHeights = new Map<VideoSource, number | null>();
+  // The screen is sent inside this (empty) stream so the other side can tell
+  // it from the camera: its id travels in the SDP as the track's msid.
+  // https://www.w3.org/TR/webrtc/#dom-rtcpeerconnection-addtrack
+  readonly #screenStream = new MediaStream();
 
   constructor({
     localTracks,
@@ -65,24 +75,29 @@ export class PeerConnection {
     connection.onnegotiationneeded = () => this.#offer();
     connection.onicecandidate = ({ candidate }) =>
       sendSignal({ type: 'candidate', candidate: candidate?.toJSON() ?? null });
-    connection.ontrack = ({ track }) => onRemoteTrack(track);
+    connection.ontrack = ({ track, streams }) =>
+      onRemoteTrack(track, streams[0]?.id ?? '');
     connection.onconnectionstatechange = () => {
-      if (this.isConnected)
-        applySenderLimits(connection, this.#outgoingVideoMaxHeight);
+      if (this.isConnected) this.#applyAllSenderLimits();
       onStateChange(connection.connectionState);
     };
 
     // A track turned on mid-call renegotiates; its new sender needs limits too.
     connection.onsignalingstatechange = () => {
       if (connection.signalingState === 'stable' && this.isConnected)
-        applySenderLimits(connection, this.#outgoingVideoMaxHeight);
+        this.#applyAllSenderLimits();
     };
 
     // Both sides open the same pre-agreed channel, so the connection comes up
     // (and negotiation starts) even while neither camera nor mic is on.
     // https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/createDataChannel#negotiated
     connection.createDataChannel('pairkit', { negotiated: true, id: 0 });
-    for (const track of localTracks) this.setLocalTrack(track);
+    for (const { source, track } of localTracks)
+      this.setLocalTrack(source, track);
+  }
+
+  get screenStreamId() {
+    return this.#screenStream.id;
   }
 
   get isConnected() {
@@ -100,37 +115,53 @@ export class PeerConnection {
   }
 
   // Send no more pixels than the other side can show.
-  limitOutgoingVideo(maxHeight: number | null) {
-    this.#outgoingVideoMaxHeight = maxHeight;
-    if (this.isConnected) applySenderLimits(this.#connection, maxHeight);
+  limitOutgoingVideo(source: VideoSource, maxHeight: number | null) {
+    this.#outgoingVideoMaxHeights.set(source, maxHeight);
+    this.#applySenderLimits(source);
   }
 
-  // A new device for an existing sender is swapped in place (no renegotiation).
-  // Otherwise addTrack reuses the receive-only transceiver their track
-  // created, if any, so turning a camera on never adds a second video line.
+  // A source that already has a sender is swapped in place (no renegotiation),
+  // including a screen share restarted after being stopped. Otherwise addTrack
+  // reuses a receive-only transceiver their track created, if any, so turning
+  // a camera on never adds a needless video line.
   // https://developer.mozilla.org/en-US/docs/Web/API/RTCRtpSender/replaceTrack
-  setLocalTrack(track: MediaStreamTrack) {
-    const connection = this.#connection;
-    const sender = connection
-      .getSenders()
-      .find((current) => current.track?.kind === track.kind);
+  setLocalTrack(source: TrackSource, track: MediaStreamTrack) {
+    const sender = this.#senders.get(source);
     if (sender) {
       sender
         .replaceTrack(track)
-        .then(() => {
-          if (this.isConnected)
-            applySenderLimits(connection, this.#outgoingVideoMaxHeight);
-        })
+        .then(() => this.#applySenderLimits(source))
         .catch(console.error);
       return;
     }
-    connection.addTrack(track);
+    const streams = source === 'screen_share' ? [this.#screenStream] : [];
+    this.#senders.set(source, this.#connection.addTrack(track, ...streams));
     // Before the offer that onnegotiationneeded creates for this track.
-    preferVideoCodecs(connection, this.#videoCodecs);
+    preferVideoCodecs(this.#connection, this.#videoCodecs);
+  }
+
+  // Sends nothing on that line but keeps it, so sharing again needs no new
+  // negotiation. The other side learns it stopped through signaling.
+  removeLocalTrack(source: TrackSource) {
+    this.#senders.get(source)?.replaceTrack(null).catch(console.error);
   }
 
   close() {
     this.#connection.close();
+  }
+
+  #applySenderLimits(source: TrackSource) {
+    const sender = this.#senders.get(source);
+    if (!sender || !this.isConnected) return;
+    const maxHeight =
+      source === 'microphone'
+        ? null
+        : (this.#outgoingVideoMaxHeights.get(source) ?? null);
+    void applySenderLimits(sender, source === 'screen_share', maxHeight);
+  }
+
+  #applyAllSenderLimits() {
+    for (const source of this.#senders.keys()) this.#applySenderLimits(source);
   }
 
   async #offer() {

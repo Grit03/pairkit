@@ -179,6 +179,15 @@ input:focus-visible {
   inset: 0;
 }
 
+/* Camera off: their track still sends black frames, so hide it and show
+   the same placeholder as the self view. */
+.remote-tile[data-camera-off='true'] {
+  background: var(--surface-2);
+}
+.remote-tile[data-camera-off='true'] .remote-video {
+  visibility: hidden;
+}
+
 .remote-video {
   display: block;
   width: 100%;
@@ -289,18 +298,19 @@ input:focus-visible {
 .self-view[data-camera-off='true'] .self-view-video {
   visibility: hidden;
 }
-.self-view-placeholder {
+.camera-placeholder {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   color: var(--muted);
 }
-.self-view-placeholder svg {
+.camera-placeholder svg {
   width: 28px;
   height: 28px;
 }
-.self-view-label {
+/* Name tag in the corner of every tile: you, them, and each screen. */
+.tile-label {
   position: absolute;
   left: 8px;
   bottom: 8px;
@@ -311,10 +321,13 @@ input:focus-visible {
   border-radius: 6px;
   background: rgb(0 0 0 / 0.55);
   font-size: 12px;
+  transition: opacity 0.25s;
 }
-.self-view-muted {
+.tile-label svg {
   width: 12px;
   height: 12px;
+}
+.tile-label-muted {
   color: var(--off-fg);
 }
 
@@ -353,9 +366,196 @@ input:focus-visible {
     width: min(100cqw, (100cqh - var(--split-gap)) / 2 * 16 / 9);
   }
 }
-.call[data-layout='split'] .self-view-placeholder svg {
+.call[data-layout='split'] .camera-placeholder svg {
   width: 40px;
   height: 40px;
+}
+
+/* ---------- Screen share layout ---------- */
+/* Discord-style tiles: each screen is a tile like a person. Focus view puts
+   one tile on the stage and the rest in a strip beside it, never over it,
+   so no camera covers text. Grid shows all at one size. */
+
+.tile-layout {
+  position: absolute;
+  inset: 0;
+}
+.tile {
+  position: relative;
+  overflow: hidden;
+  background: var(--stage);
+}
+.tile-layout[data-view='focus'] {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+}
+.tile-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.tile-stage .tile {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.tile-strip {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  width: clamp(160px, 20%, 260px);
+  padding: 48px 0 80px; /* clear of the header and the control bar */
+  overflow-y: auto;
+}
+.tile-strip .tile,
+.tile-layout[data-view='grid'] .tile {
+  flex: none;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+/* 2 x 2, as big as fits between the header and the control bar. */
+.tile-layout[data-view='grid'] {
+  --grid-gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: var(--grid-gap);
+  padding: 60px 16px 92px;
+  container-type: size;
+}
+.tile-layout[data-view='grid'] .tile {
+  width: min(
+    (100cqw - var(--grid-gap)) / 2,
+    (100cqh - var(--grid-gap)) / 2 * 16 / 9
+  );
+}
+
+/* Clicking anywhere on a small tile puts it on the stage. */
+.tile-focus {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  cursor: pointer;
+  app-region: no-drag;
+  transition: box-shadow 0.15s;
+}
+.tile-focus:hover,
+.tile-focus:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* The camera tiles fill whatever tile they are in. */
+.tile .self-view {
+  inset: 0;
+  width: auto;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.tile-strip .call-status {
+  display: none; /* no room in a small tile */
+}
+
+.screen-stage {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  app-region: no-drag; /* double-click goes fullscreen instead of dragging */
+}
+.screen-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.screen-stage-fullscreen {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.55);
+  color: var(--text);
+  transition: opacity 0.25s;
+}
+.screen-stage-fullscreen:hover {
+  background: var(--surface-3);
+}
+.screen-stage-fullscreen svg {
+  width: 16px;
+  height: 16px;
+}
+/* Fullscreen is for the big tile only. */
+.tile:has(.tile-focus) .screen-stage-fullscreen {
+  display: none;
+}
+.call[data-idle='true'] .screen-stage-fullscreen,
+.screen-stage:fullscreen:not(:hover) .tile-label {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The mini window is all video, edge to edge. */
+.call[data-mini='true'] .tile-layout {
+  padding: 0;
+}
+.call[data-mini='true'] .tile-stage .tile {
+  border: 0;
+  border-radius: 0;
+}
+.call[data-mini='true'] .tile-strip,
+.call[data-mini='true'] .tile-label,
+.call[data-mini='true'] .screen-stage-fullscreen {
+  display: none;
+}
+
+/* "You are sharing" pill in the header, with a one-click stop. Room info
+   sits on the left and live status on the right, like Discord's header. */
+.screen-share-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 4px 0 12px;
+  border-radius: 8px;
+  background: rgb(61 214 140 / 0.16);
+  color: var(--live);
+  font-size: 13px;
+  font-weight: 600;
+  app-region: no-drag;
+}
+.screen-share-badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 8px var(--live);
+}
+.screen-share-badge button {
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.screen-share-badge button:hover {
+  background: var(--danger-hover);
 }
 
 /* ---------- Center status ---------- */
@@ -497,6 +697,13 @@ input:focus-visible {
 }
 .control[data-tone='off']:hover {
   background: rgb(229 72 77 / 0.28);
+}
+.control[data-tone='active'] {
+  background: rgb(61 214 140 / 0.18);
+  color: var(--live);
+}
+.control[data-tone='active']:hover {
+  background: rgb(61 214 140 / 0.28);
 }
 .control[data-tone='danger'] {
   width: 64px;
@@ -697,10 +904,12 @@ input:focus-visible {
   cursor: progress;
 }
 
-/* ---------- Camera preview dialog ---------- */
-/* Discord-style video settings shown before the camera goes live. */
+/* ---------- Dialogs ---------- */
+/* Shared shell of the camera preview and the screen share picker
+   (<dialog> opened with showModal). Camera-specific parts are prefixed
+   camera-preview-, picker parts screen-picker-. */
 
-.camera-preview {
+.dialog {
   width: min(560px, calc(100% - 32px));
   max-height: calc(100% - 32px);
   overflow-y: auto;
@@ -712,25 +921,25 @@ input:focus-visible {
   box-shadow: var(--shadow);
   app-region: no-drag;
 }
-.camera-preview::backdrop {
+.dialog::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
-.camera-preview[open] {
+.dialog[open] {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
-.camera-preview-header {
+.dialog-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.camera-preview-header h2 {
+.dialog-header h2 {
   margin: 0;
   font-size: 18px;
   font-weight: 700;
 }
-.camera-preview-close {
+.dialog-icon-button {
   display: grid;
   place-items: center;
   width: 32px;
@@ -738,11 +947,11 @@ input:focus-visible {
   border-radius: 8px;
   color: var(--muted);
 }
-.camera-preview-close:hover {
+.dialog-icon-button:hover {
   background: var(--surface-3);
   color: var(--text);
 }
-.camera-preview-close svg {
+.dialog-icon-button svg {
   width: 18px;
   height: 18px;
 }
@@ -762,7 +971,7 @@ input:focus-visible {
   object-fit: cover;
   transform: scaleX(-1); /* mirrored, like the self view */
 }
-.camera-preview-spinner {
+.dialog-spinner {
   width: 28px;
   height: 28px;
   color: var(--muted);
@@ -787,19 +996,19 @@ input:focus-visible {
 .camera-preview-error p {
   margin: 0;
 }
-.camera-preview-error-actions {
+.dialog-actions {
   display: flex;
   gap: 8px;
   margin-top: 4px;
 }
-.camera-preview-error-actions button {
+.dialog-actions button {
   padding: 7px 12px;
   border-radius: 8px;
   background: var(--surface-3);
   color: var(--text);
   font-size: 13px;
 }
-.camera-preview-error-actions button:hover {
+.dialog-actions button:hover {
   background: #3a3a41;
 }
 
@@ -897,37 +1106,223 @@ input:focus-visible {
   translate: 16px 0;
 }
 
-.camera-preview-footer {
+.dialog-footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
-.camera-preview-footer button {
+.dialog-footer button {
   padding: 10px 16px;
   border-radius: 10px;
   font-size: 14px;
   font-weight: 600;
   transition: background 0.15s;
 }
-.camera-preview-secondary {
+.dialog-secondary {
   background: var(--surface-3);
 }
-.camera-preview-secondary:hover {
+.dialog-secondary:hover {
   background: #3a3a41;
 }
-.camera-preview-primary {
+.dialog-primary {
   background: var(--accent);
   color: #1a120c;
 }
-.camera-preview-primary:hover:not(:disabled) {
+.dialog-primary:hover:not(:disabled) {
   background: var(--accent-hover);
 }
-.camera-preview-primary:disabled {
+.dialog-primary:disabled {
   opacity: 0.5;
   cursor: default;
 }
 @media (prefers-reduced-motion: reduce) {
-  .camera-preview-spinner {
+  .dialog-spinner {
     animation: none;
   }
+}
+
+/* ---------- Screen share picker ---------- */
+/* Uses the shared .dialog shell (header, footer, buttons). */
+
+.screen-picker {
+  width: min(760px, calc(100% - 32px));
+}
+.screen-picker-header-actions {
+  display: flex;
+  gap: 4px;
+}
+.screen-picker-header-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.screen-picker-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--stage);
+  align-self: flex-start;
+}
+.screen-picker-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.screen-picker-tabs button[aria-selected='true'] {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.screen-picker-tabs svg {
+  width: 16px;
+  height: 16px;
+}
+
+.screen-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  min-height: 180px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.screen-picker-status {
+  grid-column: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.screen-picker-source {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.screen-picker-source:hover {
+  background: var(--surface-3);
+}
+.screen-picker-source[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.screen-picker-source:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.screen-picker-thumbnail {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--stage);
+  color: var(--muted);
+}
+.screen-picker-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.screen-picker-thumbnail svg {
+  width: 28px;
+  height: 28px;
+}
+.screen-picker-name {
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.screen-picker-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.screen-picker-modes legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.screen-picker-mode {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.screen-picker-mode:has(input:checked) {
+  border-color: var(--accent);
+  background: rgb(200 135 90 / 0.1);
+}
+.screen-picker-mode input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.screen-picker-mode span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.screen-picker-mode strong {
+  font-size: 14px;
+}
+.screen-picker-mode small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.screen-picker-permission {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  border-radius: 12px;
+  background: var(--stage);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.screen-picker-permission > svg {
+  width: 32px;
+  height: 32px;
+  color: var(--warn);
+}
+.screen-picker-permission-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.screen-picker-permission ol {
+  margin: 4px 0;
+  padding-left: 20px;
+  text-align: left;
+  line-height: 1.7;
+}
+.screen-picker-permission strong {
+  color: var(--text);
 }

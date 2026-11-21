@@ -4,7 +4,23 @@ export type SignalPayload =
   | { type: 'description'; description: RTCSessionDescriptionInit }
   | { type: 'candidate'; candidate: RTCIceCandidateInit | null }
   // "Show me at most this tall" (null = no limit), sent by the viewer.
-  | { type: 'video-request'; maxHeight: number | null };
+  // No source means the camera (what older builds sent).
+  | {
+      type: 'video-request';
+      maxHeight: number | null;
+      source?: 'camera' | 'screen_share';
+    }
+  // Sent by the sharer. streamId is the msid that marks the screen track,
+  // so the viewer can tell it from the camera.
+  | { type: 'screen-share'; streamId: string; isSharing: boolean }
+  // Camera off and mute only disable the track (it keeps sending black
+  // frames and silence), so the receiver cannot tell from the media.
+  // Like LiveKit's TrackMuted signal.
+  | {
+      type: 'device-state';
+      isCameraEnabled: boolean;
+      isMicrophoneEnabled: boolean;
+    };
 
 export type SignalMessage = SignalPayload & { senderId: string };
 
