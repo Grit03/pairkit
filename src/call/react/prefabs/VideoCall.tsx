@@ -12,6 +12,7 @@ import { ControlButton } from '../components/ControlButton';
 import { DisconnectButton } from '../components/DisconnectButton';
 import { LocalVideo } from '../components/LocalVideo';
 import { RemoteCamera } from '../components/RemoteCamera';
+import { RemoteScreenShareAudio } from '../components/RemoteScreenShareAudio';
 import { ScreenShareLayout } from '../components/ScreenShareLayout';
 import { ScreenShareToggle } from '../components/ScreenShareToggle';
 import { TrackToggle } from '../components/TrackToggle';
@@ -85,6 +86,7 @@ export function VideoCall() {
           <LocalVideo />
         </>
       )}
+      <RemoteScreenShareAudio />
       <CallHeader />
       <div className="call-controls" role="toolbar" aria-label="통화 제어">
         <TrackToggle source="microphone" />

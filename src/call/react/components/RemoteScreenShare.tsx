@@ -45,10 +45,13 @@ export function RemoteScreenShare() {
         if (event.target === videoRef.current) toggleFullscreen();
       }}
     >
+      {/* Muted: the sound plays in RemoteScreenShareAudio, which stays
+          mounted while this tile moves around. */}
       <VideoTrack
         stream={screenShareStream}
         className="screen-video"
         videoRef={videoRef}
+        muted
       />
       <button
         type="button"
