@@ -28,6 +28,11 @@ const config: ForgeConfig = {
       NSCameraUsageDescription: 'PairKit uses the camera for video calls.',
       NSMicrophoneUsageDescription:
         'PairKit uses the microphone for video calls.',
+      // Required on macOS 14.2+ for system audio in a screen share (the
+      // CoreAudio tap). Without it the audio track arrives already ended.
+      // https://www.electronjs.org/docs/latest/api/desktop-capturer#macos-versions-142-or-higher
+      NSAudioCaptureUsageDescription:
+        'PairKit shares your computer sound when you share your screen.',
     },
   },
   rebuildConfig: {},
