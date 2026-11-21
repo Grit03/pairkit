@@ -1294,6 +1294,43 @@ input:focus-visible {
   font-size: 12px;
 }
 
+.screen-picker-audio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.screen-picker-audio:has(input:checked) {
+  border-color: var(--accent);
+  background: rgb(200 135 90 / 0.1);
+}
+.screen-picker-audio > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.screen-picker-audio span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.screen-picker-audio strong {
+  font-size: 14px;
+}
+.screen-picker-audio small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.screen-picker-audio input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 .screen-picker-permission {
   display: flex;
   flex-direction: column;

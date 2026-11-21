@@ -2,7 +2,11 @@ import { useCallback, useState } from 'react';
 import { useToast } from '../../../ui/toast';
 import { createScreenShareTracks } from '../../core/localTracks';
 import type { ScreenShareMode } from '../../core/mediaQuality';
-import { getScreenShareErrorMessage, isPermissionDenied } from '../localMedia';
+import {
+  getScreenShareErrorMessage,
+  isPermissionDenied,
+  SYSTEM_AUDIO_DENIED_MESSAGE,
+} from '../localMedia';
 import { useLocalParticipant } from './useLocalParticipant';
 
 // Screen share counterpart of useTrackToggle (LiveKit covers both with
@@ -15,13 +19,32 @@ export const useScreenShareToggle = () => {
   const [isPending, setIsPending] = useState(false);
 
   const start = useCallback(
-    async (sourceId: string, mode: ScreenShareMode) => {
+    async (
+      sourceId: string,
+      mode: ScreenShareMode,
+      withSystemAudio: boolean,
+    ) => {
       setIsPending(true);
       try {
-        await window.desktop.chooseScreenSource(sourceId, false);
-        const { video, audio } = await createScreenShareTracks(mode, false);
+        await window.desktop.chooseScreenSource(sourceId, withSystemAudio);
+        const { video, audio } = await createScreenShareTracks(
+          mode,
+          withSystemAudio,
+        );
         localParticipant.publishTrack('screen_share', video);
-        if (audio) localParticipant.publishTrack('screen_share_audio', audio);
+        // Without the "System Audio Recording" permission macOS still hands
+        // out a sound track, created ended, with no error. Keep sharing the
+        // picture and say why there is no sound.
+        // https://www.electronjs.org/docs/latest/api/desktop-capturer#macos-versions-142-or-higher
+        if (audio?.readyState === 'live')
+          localParticipant.publishTrack('screen_share_audio', audio);
+        else if (withSystemAudio) {
+          audio?.stop();
+          showToast(SYSTEM_AUDIO_DENIED_MESSAGE, 'error', {
+            label: '설정 열기',
+            onClick: () => window.desktop.openMediaSettings('screen'),
+          });
+        }
       } catch (error) {
         console.error(error);
         showToast(
