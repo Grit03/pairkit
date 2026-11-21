@@ -71,13 +71,13 @@ const isAtLeast = (version: string, minimum: number[]) => {
   return true;
 };
 
-// macOS only for now: it is the only platform this was tested on. Echo is
-// not the reason: restrictOwnAudio (see localTracks.ts) already leaves out
-// the sound PairKit itself plays. Windows also supports 'loopback'; enable it
-// here once sharing with sound has been checked there.
+// Windows always has 'loopback' (WASAPI). restrictOwnAudio (see
+// localTracks.ts) asks the capturer to leave out the sound PairKit itself
+// plays, so the other person's voice does not go back to them.
 const canShareSystemAudio = () =>
-  process.platform === 'darwin' &&
-  isAtLeast(process.getSystemVersion(), MAC_SYSTEM_AUDIO_MIN_VERSION);
+  process.platform === 'win32' ||
+  (process.platform === 'darwin' &&
+    isAtLeast(process.getSystemVersion(), MAC_SYSTEM_AUDIO_MIN_VERSION));
 
 const toScreenSource = (source: DesktopCapturerSource): ScreenSource => ({
   id: source.id,

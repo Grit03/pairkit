@@ -102,7 +102,7 @@ export function ScreenSharePicker({
     listing.status === 'ready' && listing.list.permission === 'denied';
   const canShare =
     selectedId !== null && sources.some(({ id }) => id === selectedId);
-  // macOS 14.2+ only (see canShareSystemAudio in main/screenSharing.ts).
+  // Windows and macOS 14.2+ (see canShareSystemAudio in main/screenSharing.ts).
   const canShareSystemAudio =
     listing.status === 'ready' && listing.list.canShareSystemAudio;
 
