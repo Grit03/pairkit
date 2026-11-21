@@ -85,7 +85,8 @@ export class RemoteParticipant {
     return this.#stream;
   }
 
-  // Their shared screen, or null when they are not sharing.
+  // Their shared screen (and its sound, if they share it), or null when they
+  // are not sharing.
   get screenShareStream() {
     return this.#screenShareStream;
   }
@@ -162,12 +163,12 @@ export class RemoteParticipant {
   // Rebuilt only when the set of tracks changes, so React re-attaches a
   // <video> only when there is something new to show.
   #updateStreams() {
-    const { deviceTracks, screenTrack } = sortReceivedTracks(
+    const { deviceTracks, screenTrack, screenAudioTracks } = sortReceivedTracks(
       this.#receivedTracks,
       this.#isScreenSharing ? this.#screenStreamId : null,
       this.#screenStreamId,
     );
-    const screenTracks = screenTrack ? [screenTrack] : [];
+    const screenTracks = screenTrack ? [screenTrack, ...screenAudioTracks] : [];
     const isDeviceChanged = !hasSameTracks(this.#stream, deviceTracks);
     const isScreenChanged = !hasSameTracks(
       this.#screenShareStream,
@@ -222,11 +223,19 @@ const sortReceivedTracks = (
   // separately): the latest track of each kind wins.
   const latestDeviceTrackByKind = new Map<string, MediaStreamTrack>();
   let screenTrack: MediaStreamTrack | undefined;
+  let screenAudioTrack: MediaStreamTrack | undefined;
   for (const { track, streamId } of received) {
     if (streamId !== knownScreenStreamId)
       latestDeviceTrackByKind.set(track.kind, track);
-    else if (streamId === sharingStreamId && track.kind === 'video')
-      screenTrack = track;
+    else if (streamId !== sharingStreamId) continue;
+    else if (track.kind === 'video') screenTrack = track;
+    else screenAudioTrack = track;
   }
-  return { deviceTracks: [...latestDeviceTrackByKind.values()], screenTrack };
+  return {
+    deviceTracks: [...latestDeviceTrackByKind.values()],
+    screenTrack,
+    // An idle sound line (they share without sound) only carries silence,
+    // so it is harmless to play along with the picture.
+    screenAudioTracks: screenAudioTrack ? [screenAudioTrack] : [],
+  };
 };

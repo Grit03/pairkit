@@ -1,7 +1,18 @@
 // Same names as LiveKit's Track.Source.
-export type TrackSource = 'microphone' | 'camera' | 'screen_share';
+export type TrackSource =
+  | 'microphone'
+  | 'camera'
+  | 'screen_share'
+  | 'screen_share_audio';
 // The sources that are a physical device the user turns on and off.
-export type DeviceSource = Exclude<TrackSource, 'screen_share'>;
+export type DeviceSource = 'microphone' | 'camera';
+// What a screen share is made of: the picture and, optionally, the sound.
+export type ScreenShareSource = Exclude<TrackSource, DeviceSource>;
+
+export const isScreenShareSource = (
+  source: TrackSource,
+): source is ScreenShareSource =>
+  source === 'screen_share' || source === 'screen_share_audio';
 
 export type PublishedTrack = { source: TrackSource; track: MediaStreamTrack };
 
@@ -54,6 +65,10 @@ export class LocalParticipant {
     return this.#tracks.has('screen_share');
   }
 
+  get isScreenShareAudioEnabled() {
+    return this.#tracks.has('screen_share_audio');
+  }
+
   // Takes ownership of `track`: stops the track it replaces (e.g. another
   // camera), or the track itself when the room was already left.
   publishTrack(source: TrackSource, track: MediaStreamTrack) {
@@ -62,7 +77,7 @@ export class LocalParticipant {
     if (previous !== track) previous?.stop();
     track.enabled = true;
     this.#tracks.set(source, track);
-    if (source === 'screen_share') {
+    if (isScreenShareSource(source)) {
       // The OS "Stop sharing" control, or the shared window closing, ends the
       // capture without going through our button.
       // https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/ended_event
@@ -88,6 +103,8 @@ export class LocalParticipant {
     this.#tracks.delete(source);
     this.#updateStreams();
     this.#listeners.onTrackUnpublished(source);
+    // The sound belongs to the shared screen: it never outlives the picture.
+    if (source === 'screen_share') this.unpublishTrack('screen_share_audio');
   }
 
   // Disabling a track sends silence/black frames: no renegotiation needed.
@@ -109,7 +126,7 @@ export class LocalParticipant {
 
   #updateStreams() {
     const deviceTracks = this.tracks
-      .filter(({ source }) => source !== 'screen_share')
+      .filter(({ source }) => !isScreenShareSource(source))
       .map(({ track }) => track);
     this.#stream = deviceTracks.length ? new MediaStream(deviceTracks) : null;
     const screenTrack = this.#tracks.get('screen_share');

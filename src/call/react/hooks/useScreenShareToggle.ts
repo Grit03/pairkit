@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useToast } from '../../../ui/toast';
-import { createScreenShareTrack } from '../../core/localTracks';
+import { createScreenShareTracks } from '../../core/localTracks';
 import type { ScreenShareMode } from '../../core/mediaQuality';
 import { getScreenShareErrorMessage, isPermissionDenied } from '../localMedia';
 import { useLocalParticipant } from './useLocalParticipant';
@@ -19,10 +19,9 @@ export const useScreenShareToggle = () => {
       setIsPending(true);
       try {
         await window.desktop.chooseScreenSource(sourceId, false);
-        localParticipant.publishTrack(
-          'screen_share',
-          await createScreenShareTrack(mode),
-        );
+        const { video, audio } = await createScreenShareTracks(mode, false);
+        localParticipant.publishTrack('screen_share', video);
+        if (audio) localParticipant.publishTrack('screen_share_audio', audio);
       } catch (error) {
         console.error(error);
         showToast(

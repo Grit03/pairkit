@@ -1,5 +1,9 @@
 import { Emitter } from './Emitter';
-import { LocalParticipant, type TrackSource } from './LocalParticipant';
+import {
+  isScreenShareSource,
+  LocalParticipant,
+  type TrackSource,
+} from './LocalParticipant';
 import { getPreferredVideoCodecs } from './mediaQuality';
 import { RemoteParticipant } from './RemoteParticipant';
 import {
@@ -64,7 +68,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
       this.emit(RoomEvent.LocalTrackUnpublished, source);
     },
     onTrackMuteChanged: (source, isMuted) => {
-      if (source !== 'screen_share') this.#sendDeviceState();
+      if (!isScreenShareSource(source)) this.#sendDeviceState();
       this.emit(
         isMuted ? RoomEvent.TrackMuted : RoomEvent.TrackUnmuted,
         source,
