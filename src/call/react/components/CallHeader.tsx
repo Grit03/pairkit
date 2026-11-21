@@ -82,16 +82,15 @@ function CallTimer() {
   );
 }
 
-// Shown to the sharer instead of a preview of their own screen (which would
-// mirror itself and cost a second render of the capture): a clear "you are
-// live" state with a one-click stop, like Meet's "You are presenting".
+// A clear "you are live" state with a one-click stop, like KakaoTalk's
+// "내 화면을 공유하고 있습니다" bar and Meet's "You are presenting".
 function ScreenShareBadge() {
   const { enabled, stop } = useScreenShareToggle();
   if (!enabled) return null;
   return (
     <span className="screen-share-badge" role="status">
-      <span className="screen-share-badge-dot" aria-hidden />
-      화면 공유 중
+      <span className="screen-share-badge-dot" aria-hidden />내 화면을 공유하고
+      있어요
       <button type="button" onClick={stop}>
         중지
       </button>

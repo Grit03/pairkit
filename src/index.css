@@ -522,8 +522,10 @@ input:focus-visible {
   display: none;
 }
 
-/* "You are sharing" pill in the header, with a one-click stop. */
+/* "You are sharing" pill in the header, with a one-click stop. Room info
+   sits on the left and live status on the right, like Discord's header. */
 .screen-share-badge {
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;
