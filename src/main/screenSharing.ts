@@ -55,9 +55,11 @@ const getScreenPermission = (): ScreenSourceList['permission'] =>
     ? 'granted'
     : 'denied';
 
-// System audio ('loopback') on macOS comes from the CoreAudio tap, which
-// Chromium uses by default since Electron 39 on macOS 14.2 and later. Older
-// macOS has no tap and Electron offers no other path, so the option is hidden.
+// 'loopback' captures system audio "on Windows and on macOS 14.2 and later"
+// (session docs; the bundled electron.d.ts still says Windows only). On macOS
+// it comes from the CoreAudio tap, Chromium's default since Electron 39.
+// Older macOS has no tap, so the option is hidden there.
+// https://www.electronjs.org/docs/latest/api/session#sessetdisplaymediarequesthandlerhandler-opts
 // https://www.electronjs.org/docs/latest/api/desktop-capturer#macos-versions-142-or-higher
 const MAC_SYSTEM_AUDIO_MIN_VERSION = [14, 2];
 
@@ -165,11 +167,12 @@ export const setupScreenSharingMain = (isAppUrl: (url: string) => boolean) => {
     const chosen = contents && chosenSourceByContents.get(contents.id);
     if (contents) chosenSourceByContents.delete(contents.id);
     if (!frame || !chosen || !isAppUrl(frame.url)) return callback(null);
-    const withAudio = chosen.withSystemAudio && request.audioRequested;
-    callback({
-      video: chosen.source,
-      ...(withAudio ? { audio: 'loopback' as const } : {}),
-    });
+    // Same shape as the desktopCapturer docs example:
+    // callback({ video: sources[0], audio: 'loopback' })
+    const streams: Electron.Streams = { video: chosen.source };
+    if (chosen.withSystemAudio && request.audioRequested)
+      streams.audio = 'loopback';
+    callback(streams);
   });
 
   // Forget a closed window's picks.
