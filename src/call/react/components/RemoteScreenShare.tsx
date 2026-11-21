@@ -1,4 +1,4 @@
-import { Maximize, Minimize } from 'lucide-react';
+import { Maximize, Minimize, Monitor } from 'lucide-react';
 import { useRef, useSyncExternalStore } from 'react';
 import { useAdaptiveStream } from '../hooks/internal/useAdaptiveStream';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
@@ -50,7 +50,6 @@ export function RemoteScreenShare() {
         className="screen-video"
         videoRef={videoRef}
       />
-      <span className="screen-stage-label">상대방의 화면</span>
       <button
         type="button"
         className="screen-stage-fullscreen"
@@ -60,6 +59,10 @@ export function RemoteScreenShare() {
       >
         {isFullscreen ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
       </button>
+      <span className="tile-label">
+        <Monitor aria-hidden />
+        상대방의 화면
+      </span>
     </div>
   );
 }

@@ -289,18 +289,19 @@ input:focus-visible {
 .self-view[data-camera-off='true'] .self-view-video {
   visibility: hidden;
 }
-.self-view-placeholder {
+.camera-placeholder {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   color: var(--muted);
 }
-.self-view-placeholder svg {
+.camera-placeholder svg {
   width: 28px;
   height: 28px;
 }
-.self-view-label {
+/* Name tag in the corner of every tile: you, them, and each screen. */
+.tile-label {
   position: absolute;
   left: 8px;
   bottom: 8px;
@@ -311,10 +312,13 @@ input:focus-visible {
   border-radius: 6px;
   background: rgb(0 0 0 / 0.55);
   font-size: 12px;
+  transition: opacity 0.25s;
 }
-.self-view-muted {
+.tile-label svg {
   width: 12px;
   height: 12px;
+}
+.tile-label-muted {
   color: var(--off-fg);
 }
 
@@ -353,7 +357,7 @@ input:focus-visible {
     width: min(100cqw, (100cqh - var(--split-gap)) / 2 * 16 / 9);
   }
 }
-.call[data-layout='split'] .self-view-placeholder svg {
+.call[data-layout='split'] .camera-placeholder svg {
   width: 40px;
   height: 40px;
 }
@@ -375,44 +379,28 @@ input:focus-visible {
   object-fit: contain;
   background: #000;
 }
-.screen-stage-label,
 .screen-stage-fullscreen {
   position: absolute;
-  bottom: 20px;
-  transition: opacity 0.25s;
-}
-.screen-stage-label {
-  left: 68px;
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
-  background: var(--glass);
-  backdrop-filter: blur(12px);
-  font-size: 13px;
-}
-.screen-stage-fullscreen {
-  left: 20px;
+  right: 8px;
+  bottom: 8px;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--glass);
-  backdrop-filter: blur(12px);
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.55);
   color: var(--text);
+  transition: opacity 0.25s;
 }
 .screen-stage-fullscreen:hover {
   background: var(--surface-3);
 }
 .screen-stage-fullscreen svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
-.call[data-idle='true'] .screen-stage-label,
 .call[data-idle='true'] .screen-stage-fullscreen,
-.screen-stage:fullscreen:not(:hover) .screen-stage-label {
+.screen-stage:fullscreen:not(:hover) .tile-label {
   opacity: 0;
   pointer-events: none;
 }
@@ -431,7 +419,7 @@ input:focus-visible {
   display: none; /* no room in the small tile; the screen says it all */
 }
 .call[data-mini='true'][data-layout='screen'] .remote-tile,
-.call[data-mini='true'] .screen-stage-label,
+.call[data-mini='true'] .tile-label,
 .call[data-mini='true'] .screen-stage-fullscreen {
   display: none;
 }

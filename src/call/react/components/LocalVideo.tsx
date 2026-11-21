@@ -11,13 +11,13 @@ export function LocalVideo() {
     <div className="self-view" data-camera-off={!isCameraEnabled}>
       <VideoTrack stream={stream} className="self-view-video" muted />
       {isCameraEnabled ? null : (
-        <div className="self-view-placeholder">
+        <div className="camera-placeholder">
           <VideoOff aria-hidden />
         </div>
       )}
-      <span className="self-view-label">
+      <span className="tile-label">
         {isMicrophoneEnabled ? null : (
-          <MicOff aria-label="음소거됨" className="self-view-muted" />
+          <MicOff aria-label="음소거됨" className="tile-label-muted" />
         )}
         나
       </span>
