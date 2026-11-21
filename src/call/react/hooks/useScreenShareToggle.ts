@@ -27,19 +27,11 @@ export const useScreenShareToggle = () => {
       setIsPending(true);
       try {
         await window.desktop.chooseScreenSource(sourceId, withSystemAudio);
-        const { video, audio } = await createScreenShareTracks(
-          mode,
-          withSystemAudio,
+        const isAudioShared = localParticipant.publishScreenShare(
+          await createScreenShareTracks(mode, withSystemAudio),
         );
-        localParticipant.publishTrack('screen_share', video);
-        // Without the "System Audio Recording" permission macOS still hands
-        // out a sound track, created ended, with no error. Keep sharing the
-        // picture and say why there is no sound.
-        // https://www.electronjs.org/docs/latest/api/desktop-capturer#macos-versions-142-or-higher
-        if (audio?.readyState === 'live')
-          localParticipant.publishTrack('screen_share_audio', audio);
-        else if (withSystemAudio) {
-          audio?.stop();
+        // The picture is shared either way; say why there is no sound.
+        if (withSystemAudio && !isAudioShared) {
           showToast(SYSTEM_AUDIO_DENIED_MESSAGE, 'error', {
             label: '설정 열기',
             onClick: () => window.desktop.openMediaSettings('screen'),

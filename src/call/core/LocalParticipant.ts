@@ -1,3 +1,5 @@
+import type { ScreenShareTracks } from './localTracks';
+
 // Same names as LiveKit's Track.Source.
 export type TrackSource =
   | 'microphone'
@@ -92,6 +94,22 @@ export class LocalParticipant {
     this.#updateStreams();
     this.#listeners.onTrackPublished(source, track);
     this.#listeners.onTrackMuteChanged(source, false);
+  }
+
+  // The picture and its sound go up together and, through unpublishTrack,
+  // come down together (LiveKit's setScreenShareEnabled does the same).
+  // macOS without the System Audio Recording permission hands out a sound
+  // track that is already ended, with no error: it is stopped, not sent.
+  // Returns whether the sound is being shared.
+  // https://www.electronjs.org/docs/latest/api/desktop-capturer#macos-versions-142-or-higher
+  publishScreenShare({ video, audio }: ScreenShareTracks) {
+    this.publishTrack('screen_share', video);
+    if (audio?.readyState !== 'live') {
+      audio?.stop();
+      return false;
+    }
+    this.publishTrack('screen_share_audio', audio);
+    return true;
   }
 
   // Stops the capture (releasing the screen recording indicator) and tells
