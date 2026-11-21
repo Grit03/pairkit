@@ -15,6 +15,11 @@ type RemoteParticipantOptions = {
 
 type ReceivedTrack = { track: MediaStreamTrack; streamId: string };
 
+type DeviceState = Omit<
+  Extract<SignalPayload, { type: 'device-state' }>,
+  'type'
+>;
+
 // The other person in the 1:1 call and the media connection to them.
 export class RemoteParticipant {
   readonly identity: string;
@@ -27,6 +32,8 @@ export class RemoteParticipant {
   #screenStreamId: string | null = null;
   #isScreenSharing = false;
   #isLocalScreenSharing: boolean;
+  // null until their first 'device-state' message.
+  #deviceState: DeviceState | null = null;
   #stream: MediaStream | null = null;
   #screenShareStream: MediaStream | null = null;
   #connectionState: RTCPeerConnectionState = 'new';
@@ -83,6 +90,21 @@ export class RemoteParticipant {
     return this.#screenShareStream;
   }
 
+  // Until they tell us, a camera that sends video counts as on.
+  get isCameraEnabled() {
+    return (
+      this.#deviceState?.isCameraEnabled ??
+      (this.#stream?.getVideoTracks().length ?? 0) > 0
+    );
+  }
+
+  get isMicrophoneEnabled() {
+    return (
+      this.#deviceState?.isMicrophoneEnabled ??
+      (this.#stream?.getAudioTracks().length ?? 0) > 0
+    );
+  }
+
   get connectionState() {
     return this.#connectionState;
   }
@@ -124,6 +146,12 @@ export class RemoteParticipant {
         this.#screenStreamId = payload.streamId;
         this.#isScreenSharing = payload.isSharing;
         return this.#updateStreams();
+      case 'device-state':
+        this.#deviceState = {
+          isCameraEnabled: payload.isCameraEnabled,
+          isMicrophoneEnabled: payload.isMicrophoneEnabled,
+        };
+        return this.#onTracksChanged();
     }
   }
 

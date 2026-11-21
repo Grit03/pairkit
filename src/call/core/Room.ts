@@ -38,8 +38,8 @@ type RoomEventCallbacks = {
   [RoomEvent.Disconnected]: (reason: DisconnectReason) => void;
   [RoomEvent.ParticipantConnected]: (participant: RemoteParticipant) => void;
   [RoomEvent.ParticipantDisconnected]: (participant: RemoteParticipant) => void;
-  // Their camera, mic or screen came or went: the participant's streams say
-  // what is there now.
+  // Their camera, mic or screen came or went, or was turned on or off: the
+  // participant's streams and flags say what is there now.
   [RoomEvent.TrackSubscribed]: (participant: RemoteParticipant) => void;
   [RoomEvent.LocalTrackPublished]: (source: TrackSource) => void;
   [RoomEvent.LocalTrackUnpublished]: (source: TrackSource) => void;
@@ -63,11 +63,13 @@ export class Room extends Emitter<RoomEventCallbacks> {
       this.#remoteParticipant?.unpublishTrack(source);
       this.emit(RoomEvent.LocalTrackUnpublished, source);
     },
-    onTrackMuteChanged: (source, isMuted) =>
+    onTrackMuteChanged: (source, isMuted) => {
+      if (source !== 'screen_share') this.#sendDeviceState();
       this.emit(
         isMuted ? RoomEvent.TrackMuted : RoomEvent.TrackUnmuted,
         source,
-      ),
+      );
+    },
   });
   #remoteParticipant: RemoteParticipant | null = null;
   #state: ConnectionState = 'disconnected';
@@ -170,6 +172,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
         this.emit(RoomEvent.MediaConnectionStateChanged, state, participant),
     });
     this.#remoteParticipant = participant;
+    this.#sendDeviceState();
     this.emit(RoomEvent.ParticipantConnected, participant);
   }
 
@@ -179,6 +182,16 @@ export class Room extends Emitter<RoomEventCallbacks> {
     participant.close();
     this.#remoteParticipant = null;
     this.emit(RoomEvent.ParticipantDisconnected, participant);
+  }
+
+  // Tells the other person whether our camera and mic are on.
+  #sendDeviceState() {
+    if (!this.#remoteParticipant) return;
+    this.#send({
+      type: 'device-state',
+      isCameraEnabled: this.localParticipant.isCameraEnabled,
+      isMicrophoneEnabled: this.localParticipant.isMicrophoneEnabled,
+    });
   }
 
   #setState(state: ConnectionState) {

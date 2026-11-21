@@ -28,5 +28,21 @@ export const useRemoteParticipant = () => {
     (room) => room.remoteParticipant?.screenShareStream ?? null,
   );
 
-  return { remoteParticipant, stream, screenShareStream, connectionState };
+  const isCameraEnabled = useRoomState(
+    REMOTE_PARTICIPANT_EVENTS,
+    (room) => room.remoteParticipant?.isCameraEnabled ?? false,
+  );
+  const isMicrophoneEnabled = useRoomState(
+    REMOTE_PARTICIPANT_EVENTS,
+    (room) => room.remoteParticipant?.isMicrophoneEnabled ?? false,
+  );
+
+  return {
+    remoteParticipant,
+    stream,
+    screenShareStream,
+    connectionState,
+    isCameraEnabled,
+    isMicrophoneEnabled,
+  };
 };
