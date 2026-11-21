@@ -18,7 +18,7 @@ export const useScreenShareToggle = () => {
     async (sourceId: string, mode: ScreenShareMode) => {
       setIsPending(true);
       try {
-        await window.desktop.chooseScreenSource(sourceId);
+        await window.desktop.chooseScreenSource(sourceId, false);
         localParticipant.publishTrack(
           'screen_share',
           await createScreenShareTrack(mode),

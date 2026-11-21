@@ -28,8 +28,12 @@ export type ScreenSourceList = {
   permission: 'granted' | 'denied';
   // Only a packaged app can restart itself (dev runs under Forge).
   canRelaunch: boolean;
+  // Whether the computer's sound can be shared along with the screen.
+  canShareSystemAudio: boolean;
   sources: ScreenSource[];
 };
+
+type ChosenSource = { source: Video; withSystemAudio: boolean };
 
 // Small JPEG thumbnails, fetched once per picker: full-size PNG captures of
 // every window are what makes some pickers slow and memory hungry.
@@ -39,7 +43,7 @@ const THUMBNAIL_JPEG_QUALITY = 70;
 // Per renderer (webContents id). Only {id, name}: that is all getDisplayMedia
 // needs, so no thumbnails stay in memory.
 const listedSourcesByContents = new Map<number, Video[]>();
-const chosenSourceByContents = new Map<number, Video>();
+const chosenSourceByContents = new Map<number, ChosenSource>();
 
 // macOS has no prompt API for screen recording: the first capture attempt
 // (getSources) shows it, and the grant only applies after a relaunch.
@@ -50,6 +54,27 @@ const getScreenPermission = (): ScreenSourceList['permission'] =>
   systemPreferences.getMediaAccessStatus('screen') === 'granted'
     ? 'granted'
     : 'denied';
+
+// System audio ('loopback') on macOS comes from the CoreAudio tap, which
+// Chromium uses by default since Electron 39 on macOS 14.2 and later. Older
+// macOS has no tap and Electron offers no other path, so the option is hidden.
+// https://www.electronjs.org/docs/latest/api/desktop-capturer#macos-versions-142-or-higher
+const MAC_SYSTEM_AUDIO_MIN_VERSION = [14, 2];
+
+const isAtLeast = (version: string, minimum: number[]) => {
+  const parts = version.split('.').map(Number);
+  for (const [index, required] of minimum.entries()) {
+    const part = parts[index] ?? 0;
+    if (part !== required) return part > required;
+  }
+  return true;
+};
+
+// macOS only for now. Windows loopback also captures our own call audio
+// (the other person's voice), which would echo back to them.
+const canShareSystemAudio = () =>
+  process.platform === 'darwin' &&
+  isAtLeast(process.getSystemVersion(), MAC_SYSTEM_AUDIO_MIN_VERSION);
 
 const toScreenSource = (source: DesktopCapturerSource): ScreenSource => ({
   id: source.id,
@@ -86,6 +111,7 @@ const listScreenSources = async (
   return {
     permission,
     canRelaunch: app.isPackaged,
+    canShareSystemAudio: canShareSystemAudio(),
     sources: permission === 'granted' ? shareable.map(toScreenSource) : [],
   };
 };
@@ -102,15 +128,21 @@ export const setupScreenSharingMain = (isAppUrl: (url: string) => boolean) => {
     return listScreenSources(event.sender.id);
   });
 
-  ipcMain.handle('choose-screen-source', (event, sourceId: unknown) => {
-    const source = listedSourcesByContents
-      .get(event.sender.id)
-      ?.find(({ id }) => id === sourceId);
-    if (!isTrusted(event) || !source)
-      throw new Error('Rejected choose-screen-source request');
-    listedSourcesByContents.delete(event.sender.id);
-    chosenSourceByContents.set(event.sender.id, source);
-  });
+  ipcMain.handle(
+    'choose-screen-source',
+    (event, sourceId: unknown, withSystemAudio: unknown) => {
+      const source = listedSourcesByContents
+        .get(event.sender.id)
+        ?.find(({ id }) => id === sourceId);
+      if (!isTrusted(event) || !source || typeof withSystemAudio !== 'boolean')
+        throw new Error('Rejected choose-screen-source request');
+      listedSourcesByContents.delete(event.sender.id);
+      chosenSourceByContents.set(event.sender.id, {
+        source,
+        withSystemAudio: withSystemAudio && canShareSystemAudio(),
+      });
+    },
+  );
 
   // Granting screen recording only takes effect in a new process on macOS.
   // https://www.electronjs.org/docs/latest/api/app#apprelaunchoptions
@@ -122,14 +154,20 @@ export const setupScreenSharingMain = (isAppUrl: (url: string) => boolean) => {
 
   // Hands out only the source the user picked in our picker, once, and only
   // to our own page. callback(null) refuses (getDisplayMedia rejects).
+  // audio 'loopback' adds the computer's sound, only when the user asked for
+  // it and the page asked for audio (getDisplayMedia({ audio: true })).
   // https://www.electronjs.org/docs/latest/api/session#sessetdisplaymediarequesthandlerhandler-opts
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
     const frame = request.frame;
     const contents = frame ? webContents.fromFrame(frame) : undefined;
-    const source = contents && chosenSourceByContents.get(contents.id);
+    const chosen = contents && chosenSourceByContents.get(contents.id);
     if (contents) chosenSourceByContents.delete(contents.id);
-    if (!frame || !source || !isAppUrl(frame.url)) return callback(null);
-    callback({ video: source });
+    if (!frame || !chosen || !isAppUrl(frame.url)) return callback(null);
+    const withAudio = chosen.withSystemAudio && request.audioRequested;
+    callback({
+      video: chosen.source,
+      ...(withAudio ? { audio: 'loopback' as const } : {}),
+    });
   });
 
   // Forget a closed window's picks.
