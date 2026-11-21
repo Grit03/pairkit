@@ -1,5 +1,6 @@
 import {
   Columns2,
+  LayoutGrid,
   Maximize2,
   PictureInPicture2,
   RectangleHorizontal,
@@ -11,9 +12,10 @@ import { ControlButton } from '../components/ControlButton';
 import { DisconnectButton } from '../components/DisconnectButton';
 import { LocalVideo } from '../components/LocalVideo';
 import { RemoteCamera } from '../components/RemoteCamera';
-import { RemoteScreenShare } from '../components/RemoteScreenShare';
+import { ScreenShareLayout } from '../components/ScreenShareLayout';
 import { ScreenShareToggle } from '../components/ScreenShareToggle';
 import { TrackToggle } from '../components/TrackToggle';
+import { useFocusLayout } from '../hooks/useFocusLayout';
 import { useIdle } from '../hooks/useIdle';
 import { useLocalParticipant } from '../hooks/useLocalParticipant';
 import { useMiniWindow } from '../hooks/useMiniWindow';
@@ -24,18 +26,20 @@ const HIDE_CONTROLS_AFTER_MS = 3000;
 
 type CallLayout = ViewMode | 'screen';
 
-// Their shared screen takes the stage and the cameras move aside. The mini
-// window is too small to split: it shows just the screen or the person.
+// Any shared screen switches to tiles. The mini window is too small for
+// tiles: it shows their screen if they share, else just them.
 const getCallLayout = ({
-  isViewingScreen,
+  hasTheirScreen,
+  hasMyScreen,
   isMini,
   viewMode,
 }: {
-  isViewingScreen: boolean;
+  hasTheirScreen: boolean;
+  hasMyScreen: boolean;
   isMini: boolean;
   viewMode: ViewMode;
 }): CallLayout => {
-  if (isViewingScreen) return 'screen';
+  if (hasTheirScreen || (hasMyScreen && !isMini)) return 'screen';
   if (isMini) return 'spotlight';
   return viewMode;
 };
@@ -46,13 +50,23 @@ export function VideoCall() {
   const { isMini, toggleMini } = useMiniWindow();
   const { viewMode, toggleViewMode } = useViewMode();
   const { connectionState, screenShareStream } = useRemoteParticipant();
-  const isViewingScreen = screenShareStream !== null;
   const { isScreenShareEnabled } = useLocalParticipant();
+  const hasTheirScreen = screenShareStream !== null;
+  const { tiles, focused, isGrid, focus, toggleGrid } = useFocusLayout({
+    hasTheirScreen,
+    hasMyScreen: isScreenShareEnabled,
+    isMini,
+  });
   const callRef = useRef<HTMLDivElement>(null);
   const isIdle = useIdle(callRef, HIDE_CONTROLS_AFTER_MS);
   // Only tuck the controls away while the call is actually up.
   const hidesChrome = isIdle && connectionState === 'connected';
-  const layout = getCallLayout({ isViewingScreen, isMini, viewMode });
+  const layout = getCallLayout({
+    hasTheirScreen,
+    hasMyScreen: isScreenShareEnabled,
+    isMini,
+    viewMode,
+  });
   const isSplit = viewMode === 'split';
 
   return (
@@ -63,9 +77,14 @@ export function VideoCall() {
       data-idle={hidesChrome}
       data-layout={layout}
     >
-      {isViewingScreen ? <RemoteScreenShare /> : null}
-      <RemoteCamera />
-      <LocalVideo />
+      {layout === 'screen' ? (
+        <ScreenShareLayout tiles={tiles} focused={focused} onFocus={focus} />
+      ) : (
+        <>
+          <RemoteCamera />
+          <LocalVideo />
+        </>
+      )}
       <CallHeader />
       <div className="call-controls" role="toolbar" aria-label="통화 제어">
         <TrackToggle source="microphone" />
@@ -74,7 +93,19 @@ export function VideoCall() {
         {/* No room for the picker in the mini window, but sharing can
             always be stopped from where you are. */}
         {isMini && !isScreenShareEnabled ? null : <ScreenShareToggle />}
-        {isMini || isViewingScreen ? null : (
+        {isMini ? null : layout === 'screen' ? (
+          <ControlButton
+            label={isGrid ? '하나만 크게 보기' : '모두 같은 크기로 보기'}
+            aria-pressed={isGrid}
+            onClick={toggleGrid}
+          >
+            {isGrid ? (
+              <RectangleHorizontal aria-hidden />
+            ) : (
+              <LayoutGrid aria-hidden />
+            )}
+          </ControlButton>
+        ) : (
           <ControlButton
             label={isSplit ? '기본 화면으로 보기' : '분할 화면으로 보기'}
             aria-pressed={isSplit}
