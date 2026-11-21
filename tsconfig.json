@@ -12,10 +12,5 @@
     "jsx": "react-jsx",
     "allowImportingTsExtensions": true
   },
-  "include": [
-    "src/**/*",
-    "*.ts",
-    "*.mts",
-    "server/*.ts"
-  ]
+  "include": ["src/**/*", "*.ts", "*.mts", "server/*.ts"]
 }
