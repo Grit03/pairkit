@@ -40,7 +40,7 @@ jobs:
       - name: Windows to Mac
         if: always()
         shell: bash
-        run: node e2e/peer.mjs out/PairKit-win32-x64/PairKit.exe 9303 mac-${GITHUB_SHA::7} camera 900 win-mac.png 20
+        run: node e2e/peer.mjs out/PairKit-win32-x64/PairKit.exe 9303 mac-${GITHUB_SHA::7} camera 300 win-mac.png 20
       - uses: actions/upload-artifact@v4
         if: always()
         with:

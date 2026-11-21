@@ -95,6 +95,31 @@ const connected = await waitFor(
   Number(waitSec),
 );
 log('connected:', connected);
+if (connected && process.platform === 'win32') {
+  // Screen share with the computer's sound, through the picker UI first.
+  await evaluate(`document.querySelector('[aria-label="화면 공유"]')?.click()`);
+  const pickerHasAudio = await waitFor(`document.body.innerText.includes('컴퓨터 소리도 공유')`, 15);
+  await sleep(1000);
+  const pickerShot = await send('Page.captureScreenshot', { format: 'png' });
+  if (pickerShot?.data) writeFileSync(outPng.replace('.png', '-picker.png'), Buffer.from(pickerShot.data, 'base64'));
+  await evaluate(`document.querySelector('dialog [aria-label="닫기"]')?.click()`);
+  log('picker shows system audio option:', pickerHasAudio);
+  log('share', JSON.stringify(await evaluate(`(async () => {
+    const list = await window.desktop.getScreenSources();
+    const screen = list.sources.find((s) => s.kind === 'screen');
+    await window.desktop.chooseScreenSource(screen.id, true);
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true },
+      });
+      const audio = stream.getAudioTracks().map((t) => ({ label: t.label, readyState: t.readyState, settings: t.getSettings() }));
+      stream.getTracks().forEach((t) => t.stop());
+      return { canShareSystemAudio: list.canShareSystemAudio, permission: list.permission, sources: list.sources.length,
+        supportsRestrictOwnAudio: !!navigator.mediaDevices.getSupportedConstraints().restrictOwnAudio, audio };
+    } catch (e) { return { canShareSystemAudio: list.canShareSystemAudio, error: e.name + ': ' + e.message }; }
+  })()`)));
+}
 if (connected) await sleep(Number(holdSec) * 1000);
 
 const report = await evaluate(`({
