@@ -6,7 +6,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const [exe, port, room, cameraMode, waitSec, outPng] = process.argv.slice(2);
+const [exe, port, room, cameraMode, waitSec, outPng, holdSec = '15'] = process.argv.slice(2);
 const log = (...a) => console.log(`[${room}:${port}]`, ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -69,7 +69,25 @@ log('joined');
 if (cameraMode === 'camera') {
   await waitFor(`!!document.querySelector('[aria-label="카메라 켜기"]')`, 30);
   await evaluate(`document.querySelector('[aria-label="카메라 켜기"]').click()`);
-  log('camera on');
+  log('camera clicked');
+  await sleep(5000);
+  log('diag', JSON.stringify(await evaluate(`(async () => {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    let gum;
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: true });
+      gum = s.getVideoTracks().map((t) => t.label + ' ' + JSON.stringify(t.getSettings()));
+      s.getTracks().forEach((t) => t.stop());
+    } catch (e) { gum = 'error ' + e.name + ': ' + e.message; }
+    let access;
+    try { access = await window.desktop?.requestMediaAccess?.('camera'); } catch (e) { access = 'error ' + e.message; }
+    return {
+      devices: devices.map((d) => d.kind + ':' + d.label),
+      gum, access, desktopApi: Object.keys(window.desktop ?? {}),
+      toasts: [...document.querySelectorAll('[role=alert],[role=status],.toast')].map((e) => e.innerText),
+      buttons: [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')),
+    };
+  })()`)));
 }
 
 const connected = await waitFor(
@@ -77,7 +95,7 @@ const connected = await waitFor(
   Number(waitSec),
 );
 log('connected:', connected);
-if (connected) await sleep(6000);
+if (connected) await sleep(Number(holdSec) * 1000);
 
 const report = await evaluate(`({
   status: document.querySelector('.call-status')?.innerText ?? null,
