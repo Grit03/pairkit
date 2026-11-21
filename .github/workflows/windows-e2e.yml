@@ -1,0 +1,37 @@
+# Temporary: runs the packaged Windows app against the deployed signaling server.
+name: Windows call test
+on:
+  push:
+    branches: [test/windows-e2e]
+jobs:
+  call:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      VITE_SIGNALING_URL: wss://pairkit-signaling.fly.dev
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx electron-forge package --platform win32 --arch x64
+      - name: Windows to Windows
+        shell: bash
+        run: |
+          EXE=out/PairKit-win32-x64/PairKit.exe
+          ROOM=win-${GITHUB_SHA::7}
+          node e2e/peer.mjs $EXE 9301 $ROOM camera 90 win-a.png & A=$!
+          node e2e/peer.mjs $EXE 9302 $ROOM camera 90 win-b.png & B=$!
+          wait $A; RA=$?; wait $B; RB=$?
+          echo "A=$RA B=$RB"; test $RA -eq 0 -a $RB -eq 0
+      - name: Windows to Mac
+        if: always()
+        shell: bash
+        run: node e2e/peer.mjs out/PairKit-win32-x64/PairKit.exe 9303 mac-${GITHUB_SHA::7} camera 900 win-mac.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: '*.png'
