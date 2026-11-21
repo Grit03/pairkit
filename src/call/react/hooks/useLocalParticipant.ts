@@ -25,10 +25,13 @@ export const useLocalParticipant = () => {
     LOCAL_TRACK_EVENTS,
     (room) => room.localParticipant.isCameraEnabled,
   );
-
   const isScreenShareEnabled = useRoomState(
     LOCAL_TRACK_EVENTS,
     (room) => room.localParticipant.isScreenShareEnabled,
+  );
+  const screenShareStream = useRoomState(
+    LOCAL_TRACK_EVENTS,
+    (room) => room.localParticipant.screenShareStream,
   );
 
   return {
@@ -37,5 +40,6 @@ export const useLocalParticipant = () => {
     isMicrophoneEnabled,
     isCameraEnabled,
     isScreenShareEnabled,
+    screenShareStream,
   };
 };
