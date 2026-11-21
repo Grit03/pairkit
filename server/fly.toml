@@ -1,0 +1,27 @@
+# https://fly.io/docs/reference/configuration/
+# Deploy from this folder: fly deploy --ha=false
+app = 'pairkit-signaling'
+primary_region = 'nrt'
+
+[build]
+
+[http_service]
+internal_port = 8080
+force_https = true
+# Rooms live in memory, so stopping the machine or running a second one
+# would split peers. Keep exactly one machine always on.
+auto_stop_machines = 'off'
+auto_start_machines = true
+min_machines_running = 1
+
+# Each peer holds one idle WebSocket, so the default limit of 25 is too low.
+[http_service.concurrency]
+type = 'connections'
+soft_limit = 500
+hard_limit = 1000
+
+# No HTTP health check: the ws server answers plain HTTP with 426.
+
+[[vm]]
+size = 'shared-cpu-1x'
+memory = '256mb'
