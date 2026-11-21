@@ -82,8 +82,7 @@ function CallTimer() {
   );
 }
 
-// A clear "you are live" state with a one-click stop, like KakaoTalk's
-// "내 화면을 공유하고 있습니다" bar and Meet's "You are presenting".
+// A clear "you are live" state with a one-click stop.
 function ScreenShareBadge() {
   const { enabled, stop } = useScreenShareToggle();
   if (!enabled) return null;

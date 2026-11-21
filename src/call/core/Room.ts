@@ -20,8 +20,8 @@ export type DisconnectReason =
   | 'room-full'
   | 'signaling-lost';
 
-// Same names and string values as LiveKit's RoomEvent, plus
-// MediaConnectionStateChanged for our direct (P2P) media link.
+// What a Room tells its listeners about. MediaConnectionStateChanged is the
+// state of the direct (P2P) media link, apart from signaling.
 export const RoomEvent = {
   ConnectionStateChanged: 'connectionStateChanged',
   Disconnected: 'disconnected',
@@ -81,7 +81,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
   #signaling: SignalingChannel | null = null;
   #name = '';
 
-  // The room code, like LiveKit's room.name.
+  // The room code.
   get name() {
     return this.#name;
   }

@@ -110,7 +110,7 @@ export class RemoteParticipant {
     return this.#connectionState;
   }
 
-  // Adaptive stream (like LiveKit's): tell them how tall we actually show
+  // Adaptive stream: tell them how tall we actually show
   // each of their videos so they never send more pixels than we can display.
   setDisplayedVideoHeight(source: VideoSource, height: number | null) {
     if (this.#displayedVideoHeights.get(source) === height) return;

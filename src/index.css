@@ -372,7 +372,7 @@ input:focus-visible {
 }
 
 /* ---------- Screen share layout ---------- */
-/* Discord-style tiles: each screen is a tile like a person. Focus view puts
+/* Tiles: each screen is a tile like a person. Focus view puts
    one tile on the stage and the rest in a strip beside it, never over it,
    so no camera covers text. Grid shows all at one size. */
 
@@ -523,7 +523,7 @@ input:focus-visible {
 }
 
 /* "You are sharing" pill in the header, with a one-click stop. Room info
-   sits on the left and live status on the right, like Discord's header. */
+   sits on the left and live status on the right. */
 .screen-share-badge {
   margin-left: auto;
   display: inline-flex;

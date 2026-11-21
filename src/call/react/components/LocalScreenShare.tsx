@@ -2,7 +2,7 @@ import { Monitor } from 'lucide-react';
 import { useLocalParticipant } from '../hooks/useLocalParticipant';
 import { VideoTrack } from './VideoTrack';
 
-// What you are sharing, as they see it (Discord shows the same preview).
+// What you are sharing, as they see it.
 // The capture is already running, so showing it costs no extra encoding.
 export function LocalScreenShare() {
   const { screenShareStream } = useLocalParticipant();

@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
 
 // True once the pointer has rested on `ref` for `timeoutMs`, false again on
-// the next move. Zoom and Meet hide their call chrome this way.
+// the next move. Used to hide the call controls while you watch.
 export const useIdle = (
   ref: RefObject<HTMLElement | null>,
   timeoutMs: number,

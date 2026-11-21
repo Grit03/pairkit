@@ -45,7 +45,7 @@ export const getMediaErrorMessage = (source: DeviceSource, error: unknown) => {
   }
 };
 
-// Per-device camera settings, like Discord's video settings. Storage can be
+// Per-device camera settings. Storage can be
 // unavailable (blocked or cleared): then the defaults apply.
 const CAMERA_DEVICE_KEY = 'pairkit:camera-device-id';
 const ALWAYS_PREVIEW_KEY = 'pairkit:always-preview-camera';

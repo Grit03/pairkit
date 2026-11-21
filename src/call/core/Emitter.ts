@@ -1,5 +1,4 @@
-// LiveKit's Room extends a typed EventEmitter (`events` + `typed-emitter`).
-// This small emitter does the same job without those two dependencies.
+// A small typed event emitter, so Room needs no event library.
 type Listener = (...args: never[]) => void;
 
 export class Emitter<Events extends Record<string, Listener>> {

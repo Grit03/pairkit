@@ -9,9 +9,8 @@ import {
 } from '../localMedia';
 import { useLocalParticipant } from './useLocalParticipant';
 
-// Screen share counterpart of useTrackToggle (LiveKit covers both with
-// useTrackToggle({ source: Track.Source.ScreenShare })). Starting needs a
-// source from the picker, so it is a separate call from stopping.
+// Screen share counterpart of useTrackToggle. Starting needs a source from
+// the picker, so it is a separate call from stopping.
 export const useScreenShareToggle = () => {
   const { localParticipant, isScreenShareEnabled } = useLocalParticipant();
   const showToast = useToast();

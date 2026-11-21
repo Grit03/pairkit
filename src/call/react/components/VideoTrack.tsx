@@ -8,7 +8,7 @@ type VideoTrackProps = {
   videoRef?: RefObject<HTMLVideoElement | null>;
 };
 
-// Attaches a MediaStream to a <video> (LiveKit does this with track.attach/detach).
+// Attaches a MediaStream to a <video>.
 export function VideoTrack({
   stream,
   className,

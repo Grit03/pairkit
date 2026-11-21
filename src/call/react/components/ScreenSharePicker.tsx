@@ -48,7 +48,7 @@ type ScreenSharePickerProps = {
   onCancel: () => void;
 };
 
-// Discord-style picker: pick a whole screen or one window, and whether text
+// Picker: pick a whole screen or one window, and whether text
 // or motion matters more. Our own windows are never listed (see main.ts).
 export function ScreenSharePicker({
   onConfirm,

@@ -24,7 +24,7 @@ type CameraPreviewDialogProps = {
   onCancel: () => void;
 };
 
-// Discord-style "Video Settings": see yourself and pick a camera before the
+// Camera settings: see yourself and pick a camera before the
 // other person does. Only the track handed to onConfirm outlives the dialog.
 export function CameraPreviewDialog({
   onConfirm,

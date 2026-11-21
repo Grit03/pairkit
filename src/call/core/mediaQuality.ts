@@ -8,8 +8,8 @@ const VIDEO_MAX_FRAMERATE = 30;
 const VIDEO_MIN_BITRATE_BPS = 300_000;
 const AUXILIARY_CODEC_PATTERN = /rtx|red|ulpfec|flexfec/;
 // Opus runs at about 32 kbps unless told otherwise: fine for a voice, thin
-// for music or a video's soundtrack. 96 kbps is LiveKit's
-// AudioPresets.musicHighQuality. maxBitrate alone raises the encoder's target
+// for music or a video's soundtrack. 96 kbps is a common high-quality music
+// rate for mono Opus. maxBitrate alone raises the encoder's target
 // (no SDP change needed; measured in this Electron: 32 -> 129 kbps at 128k).
 const SCREEN_SHARE_AUDIO_MAX_BITRATE_BPS = 96_000;
 
@@ -81,8 +81,8 @@ type ScreenSharePreset = {
   degradationPreference: RTCDegradationPreference;
 };
 
-// Based on LiveKit's ScreenSharePresets (h1080fps15: 2.5 Mbps,
-// h1080fps30: 5 Mbps). 'text' goes up to 1440p so a 2560x1440 monitor is sent
+// Bitrates follow common screen share presets (1080p at 15 fps: 2.5 Mbps,
+// at 30 fps: 5 Mbps). 'text' goes up to 1440p so a 2560x1440 monitor is sent
 // at 1:1 and small type stays sharp; documents and code change rarely, so
 // 15 fps is plenty and keeps CPU low. Under pressure it drops frames, never
 // pixels (maintain-resolution), so text never turns to mush.

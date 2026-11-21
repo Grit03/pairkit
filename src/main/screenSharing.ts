@@ -10,9 +10,8 @@ import {
   type Video,
 } from 'electron';
 
-// Main-process half of screen sharing, set up in one call like Jitsi's
-// setupScreenSharingMain (@jitsi/electron-sdk).
-// Flow: the renderer draws a Discord-style picker from `get-screen-sources`,
+// Main-process half of screen sharing, set up in one call.
+// Flow: the renderer draws its own picker from `get-screen-sources`,
 // sends back the chosen id (`choose-screen-source`), then calls
 // getDisplayMedia, which lands in setDisplayMediaRequestHandler with it.
 // https://www.electronjs.org/docs/latest/api/desktop-capturer

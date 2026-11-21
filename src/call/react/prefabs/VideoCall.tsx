@@ -45,7 +45,7 @@ const getCallLayout = ({
   return viewMode;
 };
 
-// The whole 1:1 call screen, like LiveKit's <VideoConference> prefab.
+// The whole 1:1 call screen.
 // Must be rendered inside <CallRoom>.
 export function VideoCall() {
   const { isMini, toggleMini } = useMiniWindow();

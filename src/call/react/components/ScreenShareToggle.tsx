@@ -4,8 +4,7 @@ import { useScreenShareToggle } from '../hooks/useScreenShareToggle';
 import { ControlButton } from './ControlButton';
 import { ScreenSharePicker } from './ScreenSharePicker';
 
-// Mirrors LiveKit's <TrackToggle source={Track.Source.ScreenShare} />:
-// off opens the picker, on stops sharing.
+// The screen share button: off opens the picker, on stops sharing.
 export function ScreenShareToggle() {
   const { enabled, isPending, start, stop } = useScreenShareToggle();
   const [isPickerOpen, setIsPickerOpen] = useState(false);

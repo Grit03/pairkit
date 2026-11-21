@@ -6,7 +6,7 @@ export type UseCallRoomOptions = {
   onDisconnected?: (reason: DisconnectReason) => void;
 };
 
-// Mirrors LiveKit's useLiveKitRoom: the Room is created in an effect, so the
+// The Room is created in an effect, so the
 // first render has none, and it disconnects when the caller unmounts.
 export const useCallRoom = ({
   roomCode,

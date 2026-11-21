@@ -13,11 +13,10 @@ type FocusLayoutOptions = {
   isMini: boolean;
 };
 
-// Discord-style tiles: each screen is a tile next to the people, and the
-// clicked tile takes the stage (LiveKit's FocusLayout). Or every tile at
-// the same size ('grid', LiveKit's GridLayout).
-// When they start sharing, their screen goes on the stage by itself, like
-// KakaoTalk: in a pair call the screen is what you are there to look at.
+// Tiles: each screen is a tile next to the people, and the clicked tile
+// takes the stage. Or every tile at the same size ('grid').
+// When they start sharing, their screen goes on the stage by itself: in a
+// pair call the screen is what you are there to look at.
 // Your own screen never does: with the whole screen shared, the call
 // window would show itself inside itself, smaller every frame.
 export const useFocusLayout = ({

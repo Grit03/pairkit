@@ -2,7 +2,7 @@ import { useEffect, type RefObject } from 'react';
 import type { VideoSource } from '../../../core/PeerConnection';
 import type { RemoteParticipant } from '../../../core/RemoteParticipant';
 
-// Same idea as LiveKit's RemoteVideoTrack adaptiveStream: watch the <video>
+// Adaptive stream: watch the <video>
 // element's size, multiply by pixel density, debounce, and tell the sender.
 const RESIZE_DEBOUNCE_MS = 100;
 const FALLBACK_ASPECT_RATIO = 16 / 9;

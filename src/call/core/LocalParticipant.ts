@@ -1,6 +1,6 @@
 import type { ScreenShareTracks } from './localTracks';
 
-// Same names as LiveKit's Track.Source.
+// Where a track comes from.
 export type TrackSource =
   | 'microphone'
   | 'camera'
@@ -24,8 +24,7 @@ type LocalParticipantListeners = {
   onTrackMuteChanged: (source: TrackSource, isMuted: boolean) => void;
 };
 
-// This user: their camera, microphone and shared screen (LiveKit's
-// LocalParticipant). All start off: a device or a screen capture is opened
+// This user: their camera, microphone and shared screen. All start off: a device or a screen capture is opened
 // only when the user turns it on.
 export class LocalParticipant {
   readonly identity = crypto.randomUUID();
@@ -97,7 +96,7 @@ export class LocalParticipant {
   }
 
   // The picture and its sound go up together and, through unpublishTrack,
-  // come down together (LiveKit's setScreenShareEnabled does the same).
+  // come down together.
   // macOS without the System Audio Recording permission hands out a sound
   // track that is already ended, with no error: it is stopped, not sent.
   // Returns whether the sound is being shared.
