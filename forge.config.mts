@@ -37,8 +37,13 @@ const config: ForgeConfig = {
   },
   rebuildConfig: {},
   makers: [
+    // Windows installer (Setup.exe). Builds only on Windows or Linux with
+    // mono and wine, so it runs in CI (.github/workflows/windows.yml).
+    // https://www.electronforge.io/config/makers/squirrel.windows
     new MakerSquirrel({}),
-    new MakerZIP({}, ['darwin']),
+    // Has no platform dependencies, so a Windows zip also builds on macOS.
+    // https://www.electronforge.io/config/makers/zip
+    new MakerZIP({}, ['darwin', 'win32']),
     new MakerRpm({}),
     new MakerDeb({}),
   ],
