@@ -293,7 +293,11 @@ input:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scaleX(-1); /* mirror self view */
+}
+/* Mirrored on screen only; the camera is sent as it is. */
+.self-view[data-mirrored='true'] .self-view-video,
+.camera-preview-stage[data-mirrored='true'] .camera-preview-video {
+  transform: scaleX(-1);
 }
 .self-view[data-camera-off='true'] .self-view-video {
   visibility: hidden;
@@ -969,7 +973,6 @@ input:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scaleX(-1); /* mirrored, like the self view */
 }
 .dialog-spinner {
   width: 28px;
