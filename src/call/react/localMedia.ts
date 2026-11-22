@@ -97,3 +97,12 @@ export const loadShareSystemAudio = () =>
 
 export const saveShareSystemAudio = (shareSystemAudio: boolean) =>
   writeSetting(SHARE_SYSTEM_AUDIO_KEY, String(shareSystemAudio));
+
+const MIRROR_SELF_VIEW_KEY = 'pairkit:mirror-self-view';
+
+// On by default: seeing yourself like in a mirror feels natural.
+export const loadMirrorSelfView = () =>
+  readSetting(MIRROR_SELF_VIEW_KEY) !== 'false';
+
+export const saveMirrorSelfView = (mirrored: boolean) =>
+  writeSetting(MIRROR_SELF_VIEW_KEY, String(mirrored));

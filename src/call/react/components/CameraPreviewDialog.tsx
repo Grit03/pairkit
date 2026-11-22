@@ -11,6 +11,10 @@ import {
   saveAlwaysPreviewCamera,
   saveCameraDeviceId,
 } from '../localMedia';
+import {
+  setMirrorSelfView,
+  useMirrorSelfView,
+} from '../hooks/useMirrorSelfView';
 import { VideoTrack } from './VideoTrack';
 
 type Preview =
@@ -37,6 +41,7 @@ export function CameraPreviewDialog({
   const [preview, setPreview] = useState<Preview>({ status: 'loading' });
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [alwaysPreview, setAlwaysPreview] = useState(loadAlwaysPreviewCamera);
+  const isMirrored = useMirrorSelfView();
   const handedOverRef = useRef<MediaStreamTrack | null>(null);
 
   // showModal: focus moves in, Esc closes, the call behind becomes inert.
@@ -118,7 +123,11 @@ export function CameraPreviewDialog({
         </button>
       </header>
 
-      <div className="camera-preview-stage" data-status={preview.status}>
+      <div
+        className="camera-preview-stage"
+        data-status={preview.status}
+        data-mirrored={isMirrored}
+      >
         {preview.status === 'ready' ? (
           <VideoTrack
             stream={previewStream}
@@ -178,6 +187,19 @@ export function CameraPreviewDialog({
           </select>
           <ChevronDown aria-hidden />
         </span>
+      </label>
+
+      <label className="camera-preview-toggle">
+        <span>
+          <strong>내 화면 좌우 반전</strong>
+          <small>거울처럼 보여요. 상대에게는 반전 없이 보내요</small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={isMirrored}
+          onChange={(event) => setMirrorSelfView(event.target.checked)}
+        />
       </label>
 
       <label className="camera-preview-toggle">
