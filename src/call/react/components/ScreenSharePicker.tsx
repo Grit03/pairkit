@@ -1,6 +1,5 @@
 import {
   AppWindow,
-  LoaderCircle,
   Monitor,
   RefreshCw,
   ShieldAlert,
@@ -38,6 +37,15 @@ const MODES: { mode: ScreenShareMode; title: string; detail: string }[] = [
     detail: '영상·애니메이션 · 1080p 30fps',
   },
 ];
+
+// Placeholder cards while the list loads: the same size as real ones, so
+// nothing below them moves when the thumbnails arrive.
+const SKELETON_COUNT = 3;
+
+// Whether the OS can share the computer's sound only arrives with the list.
+// Remembered for the next open, and assumed while loading (true on Windows
+// and recent macOS), so the sound row does not pop in after the thumbnails.
+let lastKnownCanShareSystemAudio = true;
 
 type ScreenSharePickerProps = {
   onConfirm: (
@@ -77,6 +85,7 @@ export function ScreenSharePicker({
     window.desktop.getScreenSources().then(
       (list) => {
         if (!isCurrent) return;
+        lastKnownCanShareSystemAudio = list.canShareSystemAudio;
         setListing({ status: 'ready', list });
         // Keep the choice if it is still there, else preselect the main screen.
         setSelectedId((current) =>
@@ -105,6 +114,10 @@ export function ScreenSharePicker({
   // Windows and macOS 14.2+ (see canShareSystemAudio in main/screenSharing.ts).
   const canShareSystemAudio =
     listing.status === 'ready' && listing.list.canShareSystemAudio;
+  const showsSystemAudio =
+    listing.status === 'ready'
+      ? listing.list.canShareSystemAudio
+      : lastKnownCanShareSystemAudio;
 
   // Loading is set here, in the event, not in the effect it triggers.
   // https://react.dev/learn/you-might-not-need-an-effect#sending-a-post-request
@@ -186,12 +199,27 @@ export function ScreenSharePicker({
             ))}
           </div>
 
-          <div className="screen-picker-grid" role="tabpanel">
+          <div
+            className="screen-picker-grid"
+            role="tabpanel"
+            aria-busy={listing.status === 'loading'}
+          >
             {listing.status === 'loading' ? (
-              <LoaderCircle
-                className="dialog-spinner screen-picker-status"
-                aria-label="공유할 화면을 불러오는 중"
-              />
+              <>
+                <span className="visually-hidden" role="status">
+                  공유할 화면을 불러오는 중
+                </span>
+                {Array.from({ length: SKELETON_COUNT }, (_, index) => (
+                  <span
+                    key={index}
+                    className="screen-picker-source screen-picker-skeleton"
+                    aria-hidden
+                  >
+                    <span className="screen-picker-thumbnail" />
+                    <span className="screen-picker-name">&nbsp;</span>
+                  </span>
+                ))}
+              </>
             ) : null}
             {listing.status === 'error' ? (
               <p className="screen-picker-status" role="alert">
@@ -245,7 +273,7 @@ export function ScreenSharePicker({
             ))}
           </fieldset>
 
-          {canShareSystemAudio ? (
+          {showsSystemAudio ? (
             <label className="screen-picker-audio">
               <Volume2 aria-hidden />
               <span>
@@ -256,6 +284,7 @@ export function ScreenSharePicker({
                 type="checkbox"
                 role="switch"
                 checked={shareSystemAudio}
+                disabled={!canShareSystemAudio}
                 onChange={(event) => setShareSystemAudio(event.target.checked)}
               />
             </label>
