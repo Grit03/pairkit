@@ -1,0 +1,35 @@
+# Builds the Windows installer (Squirrel Setup.exe) and zip.
+# Squirrel only builds on Windows (or Linux with mono and wine), so it runs here.
+# https://www.electronforge.io/config/makers/squirrel.windows
+name: Windows build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - forge.config.mts
+      - package.json
+      - package-lock.json
+      - .github/workflows/windows.yml
+
+jobs:
+  make:
+    runs-on: windows-latest
+    env:
+      # Baked into the renderer at build time (not a secret).
+      VITE_SIGNALING_URL: wss://pairkit-signaling.fly.dev
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run make -- --platform win32 --arch x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pairkit-windows-x64
+          path: |
+            out/make/squirrel.windows/x64/*
+            out/make/zip/win32/x64/*.zip
+          if-no-files-found: error
