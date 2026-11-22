@@ -1,4 +1,5 @@
-import type { ScreenShareTracks } from './localTracks';
+import { applyScreenShareMode, type ScreenShareTracks } from './localTracks';
+import { getScreenShareMode, type ScreenShareMode } from './mediaQuality';
 
 // Where a track comes from.
 export type TrackSource =
@@ -68,6 +69,23 @@ export class LocalParticipant {
 
   get isScreenShareAudioEnabled() {
     return this.#tracks.has('screen_share_audio');
+  }
+
+  // null while not sharing.
+  get screenShareMode(): ScreenShareMode | null {
+    const track = this.#tracks.get('screen_share');
+    return track ? getScreenShareMode(track) : null;
+  }
+
+  // Changes the quality of the screen being shared, in place. Announced like
+  // a new publish so the sender limits follow the new mode (same track, so
+  // replaceTrack is a no-op and nothing is renegotiated).
+  async setScreenShareMode(mode: ScreenShareMode) {
+    const track = this.#tracks.get('screen_share');
+    if (!track) return;
+    await applyScreenShareMode(track, mode);
+    if (this.#tracks.get('screen_share') !== track) return;
+    this.#listeners.onTrackPublished('screen_share', track);
   }
 
   // Takes ownership of `track`: stops the track it replaces (e.g. another

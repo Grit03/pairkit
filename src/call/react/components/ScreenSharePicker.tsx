@@ -30,7 +30,11 @@ const KIND_TABS: { kind: SourceKind; label: string }[] = [
   { kind: 'window', label: '창' },
 ];
 
-const MODES: { mode: ScreenShareMode; title: string; detail: string }[] = [
+export const SCREEN_SHARE_MODES: {
+  mode: ScreenShareMode;
+  title: string;
+  detail: string;
+}[] = [
   { mode: 'text', title: '선명하게', detail: '문서·코드 · 최대 1440p 15fps' },
   {
     mode: 'motion',
@@ -44,6 +48,7 @@ type ScreenSharePickerProps = {
     sourceId: string,
     mode: ScreenShareMode,
     withSystemAudio: boolean,
+    canShareSystemAudio: boolean,
   ) => void;
   onCancel: () => void;
 };
@@ -117,7 +122,12 @@ export function ScreenSharePicker({
     if (!sourceId) return;
     saveScreenShareMode(mode);
     if (canShareSystemAudio) saveShareSystemAudio(shareSystemAudio);
-    onConfirm(sourceId, mode, canShareSystemAudio && shareSystemAudio);
+    onConfirm(
+      sourceId,
+      mode,
+      canShareSystemAudio && shareSystemAudio,
+      canShareSystemAudio,
+    );
   };
 
   return createPortal(
@@ -228,7 +238,7 @@ export function ScreenSharePicker({
 
           <fieldset className="screen-picker-modes">
             <legend>화질</legend>
-            {MODES.map((option) => (
+            {SCREEN_SHARE_MODES.map((option) => (
               <label key={option.mode} className="screen-picker-mode">
                 <input
                   type="radio"

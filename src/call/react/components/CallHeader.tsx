@@ -4,6 +4,7 @@ import { useToast } from '../../../ui/toast';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
 import { useScreenShareToggle } from '../hooks/useScreenShareToggle';
 import { useRoomContext } from '../RoomContext';
+import { ScreenShareSettingsMenu } from './ScreenShareSettingsMenu';
 
 const COPIED_FEEDBACK_MS = 1500;
 
@@ -90,7 +91,8 @@ function ScreenShareBadge() {
     <span className="screen-share-badge" role="status">
       <span className="screen-share-badge-dot" aria-hidden />내 화면을 공유하고
       있어요
-      <button type="button" onClick={stop}>
+      <ScreenShareSettingsMenu />
+      <button type="button" className="screen-share-stop" onClick={stop}>
         중지
       </button>
     </span>

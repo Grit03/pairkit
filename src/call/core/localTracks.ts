@@ -92,6 +92,16 @@ const SYSTEM_AUDIO_CONSTRAINTS: MediaTrackConstraints & {
   restrictOwnAudio: true,
 };
 
+// Caps the capture itself to the mode's size and frame rate.
+const getScreenShareConstraints = (mode: ScreenShareMode) => {
+  const preset = SCREEN_SHARE_PRESETS[mode];
+  return {
+    width: { max: preset.maxWidth },
+    height: { max: preset.maxHeight },
+    frameRate: { max: preset.maxFramerate },
+  };
+};
+
 export type ScreenShareTracks = {
   video: MediaStreamTrack;
   // null when sound was not asked for or the OS gave none.
@@ -110,14 +120,9 @@ export const createScreenShareTracks = async (
   mode: ScreenShareMode,
   withSystemAudio: boolean,
 ): Promise<ScreenShareTracks> => {
-  const preset = SCREEN_SHARE_PRESETS[mode];
   try {
     const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: {
-        width: { max: preset.maxWidth },
-        height: { max: preset.maxHeight },
-        frameRate: { max: preset.maxFramerate },
-      },
+      video: getScreenShareConstraints(mode),
       audio: withSystemAudio ? SYSTEM_AUDIO_CONSTRAINTS : false,
     });
     const [video] = stream.getVideoTracks();
@@ -125,11 +130,22 @@ export const createScreenShareTracks = async (
     // Tells the encoder what it is looking at: 'text' turns on its screen
     // content tuning and keeps resolution over frame rate.
     // https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/contentHint
-    video.contentHint = preset.contentHint;
+    video.contentHint = SCREEN_SHARE_PRESETS[mode].contentHint;
     return { video, audio };
   } catch (error) {
     throw toMediaDeviceError('screen_share', error);
   }
+};
+
+// Switches a running capture to another mode without picking the source
+// again: same constraints and content hint as a fresh capture in that mode.
+// https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/applyConstraints
+export const applyScreenShareMode = async (
+  track: MediaStreamTrack,
+  mode: ScreenShareMode,
+) => {
+  await track.applyConstraints(getScreenShareConstraints(mode));
+  track.contentHint = SCREEN_SHARE_PRESETS[mode].contentHint;
 };
 
 // Labels stay empty until a camera has been opened once.

@@ -545,7 +545,7 @@ input:focus-visible {
   background: var(--live);
   box-shadow: 0 0 8px var(--live);
 }
-.screen-share-badge button {
+.screen-share-stop {
   height: 22px;
   padding: 0 10px;
   border-radius: 6px;
@@ -554,8 +554,103 @@ input:focus-visible {
   font-size: 12px;
   font-weight: 600;
 }
-.screen-share-badge button:hover {
+.screen-share-stop:hover {
   background: var(--danger-hover);
+}
+
+/* Gear in the sharing pill and the menu that drops from it, anchored
+   under the gear (CSS anchor positioning). */
+.share-settings-trigger {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--live);
+  anchor-name: --share-settings;
+}
+.share-settings-trigger:hover {
+  background: rgb(61 214 140 / 0.18);
+}
+.share-settings-trigger svg {
+  width: 14px;
+  height: 14px;
+}
+.share-settings {
+  position-anchor: --share-settings;
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-inline;
+  width: 280px;
+  margin: 8px 0 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-1);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-weight: 400;
+  /* The title bar it sits in may be faded out (pointer-events: none). */
+  pointer-events: auto;
+  app-region: no-drag;
+}
+.share-settings:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.share-settings-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.share-settings-modes legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.share-settings-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.share-settings-option:has(input:checked) {
+  border-color: var(--accent);
+}
+.share-settings-option:has(input:disabled) {
+  cursor: progress;
+  opacity: 0.6;
+}
+.share-settings-option input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.share-settings-option span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.share-settings-option strong {
+  font-size: 13px;
+}
+.share-settings-option small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.share-settings-audio > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
 }
 
 /* ---------- Center status ---------- */
