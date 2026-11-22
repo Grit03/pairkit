@@ -17,6 +17,7 @@ import {
   saveScreenShareMode,
   saveShareSystemAudio,
 } from '../localMedia';
+import { useBackdropDismiss } from '../hooks/internal/useBackdropDismiss';
 
 type SourceKind = ScreenSource['kind'];
 
@@ -56,6 +57,7 @@ export function ScreenSharePicker({
 }: ScreenSharePickerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const backdropDismiss = useBackdropDismiss(onCancel);
   const [listing, setListing] = useState<Listing>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [kind, setKind] = useState<SourceKind>('screen');
@@ -126,9 +128,7 @@ export function ScreenSharePicker({
       className="dialog screen-picker"
       aria-labelledby={titleId}
       onClose={onCancel}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onCancel();
-      }}
+      {...backdropDismiss}
     >
       <header className="dialog-header">
         <h2 id={titleId}>화면 공유</h2>
