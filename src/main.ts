@@ -15,6 +15,7 @@ import { setupScreenSharingMain } from './main/screenSharing';
 // Windows installer shortcut handling (Forge template).
 if (started) app.quit();
 
+const TITLEBAR_HEIGHT = 44;
 const MINI_SIZE = { width: 360, height: 203 };
 const SCREEN_MARGIN = 24;
 const normalBoundsByWindow = new WeakMap<BrowserWindow, Rectangle>();
@@ -35,7 +36,12 @@ const createWindow = () => {
     backgroundColor: '#111',
     // https://www.electronjs.org/docs/latest/tutorial/custom-title-bar
     titleBarStyle: 'hidden',
-    ...(process.platform !== 'darwin' ? { titleBarOverlay: true } : {}),
+    // Window controls centered in the 44px title bar of the call screen
+    // (--titlebar-height in index.css).
+    // https://www.electronjs.org/docs/latest/api/structures/base-window-options
+    ...(process.platform === 'darwin'
+      ? { trafficLightPosition: { x: 16, y: 16 } }
+      : { titleBarOverlay: { height: TITLEBAR_HEIGHT } }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       // Keep decoding/painting the call while another app has focus.
