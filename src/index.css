@@ -279,7 +279,7 @@ input:focus-visible {
 .self-view {
   position: absolute;
   right: 20px;
-  bottom: 96px;
+  bottom: 88px;
   width: clamp(160px, 22%, 280px);
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -344,7 +344,7 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   gap: var(--split-gap);
-  padding: 60px 16px 92px;
+  padding: 60px 16px 84px;
   container-type: size;
 }
 .call[data-layout='split'] .remote-tile,
@@ -408,7 +408,7 @@ input:focus-visible {
   justify-content: center;
   gap: 12px;
   width: clamp(160px, 20%, 260px);
-  padding: 48px 0 80px; /* clear of the header and the control bar */
+  padding: 48px 0 72px; /* clear of the header and the control bar */
   overflow-y: auto;
 }
 .tile-strip .tile,
@@ -427,7 +427,7 @@ input:focus-visible {
   align-content: center;
   justify-content: center;
   gap: var(--grid-gap);
-  padding: 60px 16px 92px;
+  padding: 60px 16px 84px;
   container-type: size;
 }
 .tile-layout[data-view='grid'] .tile {
@@ -651,8 +651,8 @@ input:focus-visible {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px;
+  gap: 8px;
+  padding: 6px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--glass);
@@ -661,7 +661,7 @@ input:focus-visible {
 }
 .call-controls-divider {
   width: 1px;
-  height: 24px;
+  height: 22px;
   margin: 0 2px;
   background: var(--border);
 }
@@ -670,8 +670,8 @@ input:focus-visible {
   position: relative;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   background: var(--surface-3);
   color: var(--text);
@@ -687,8 +687,8 @@ input:focus-visible {
   transform: scale(0.95);
 }
 .control svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   stroke-width: 2;
 }
 .control[data-tone='off'] {
@@ -706,7 +706,7 @@ input:focus-visible {
   background: rgb(61 214 140 / 0.28);
 }
 .control[data-tone='danger'] {
-  width: 64px;
+  width: 56px;
   border-radius: 999px;
   background: var(--danger);
   color: #fff;
