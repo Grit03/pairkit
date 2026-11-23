@@ -29,8 +29,9 @@ const isAppUrl = (url: string) =>
 
 const createWindow = () => {
   const window = new BrowserWindow({
-    width: 960,
-    height: 600,
+    // 16:10, like the old 960x600, with more room for a shared screen.
+    width: 1120,
+    height: 700,
     minWidth: 240,
     minHeight: 135,
     backgroundColor: '#111',
