@@ -126,6 +126,11 @@ export class RemoteParticipant {
     this.#sendScreenShareState();
   }
 
+  // Same track, new settings: only the sending limits follow.
+  updateTrackSettings(source: TrackSource) {
+    this.#connection.refreshSenderLimits(source);
+  }
+
   unpublishTrack(source: TrackSource) {
     this.#connection.removeLocalTrack(source);
     if (source !== 'screen_share') return;

@@ -30,6 +30,7 @@ export const RoomEvent = {
   TrackSubscribed: 'trackSubscribed',
   LocalTrackPublished: 'localTrackPublished',
   LocalTrackUnpublished: 'localTrackUnpublished',
+  LocalTrackUpdated: 'localTrackUpdated',
   TrackMuted: 'trackMuted',
   TrackUnmuted: 'trackUnmuted',
   MediaConnectionStateChanged: 'mediaConnectionStateChanged',
@@ -47,6 +48,8 @@ type RoomEventCallbacks = {
   [RoomEvent.TrackSubscribed]: (participant: RemoteParticipant) => void;
   [RoomEvent.LocalTrackPublished]: (source: TrackSource) => void;
   [RoomEvent.LocalTrackUnpublished]: (source: TrackSource) => void;
+  // Same track, new settings (the screen share quality).
+  [RoomEvent.LocalTrackUpdated]: (source: TrackSource) => void;
   [RoomEvent.TrackMuted]: (source: TrackSource) => void;
   [RoomEvent.TrackUnmuted]: (source: TrackSource) => void;
   [RoomEvent.MediaConnectionStateChanged]: (
@@ -66,6 +69,10 @@ export class Room extends Emitter<RoomEventCallbacks> {
     onTrackUnpublished: (source) => {
       this.#remoteParticipant?.unpublishTrack(source);
       this.emit(RoomEvent.LocalTrackUnpublished, source);
+    },
+    onTrackSettingsChanged: (source) => {
+      this.#remoteParticipant?.updateTrackSettings(source);
+      this.emit(RoomEvent.LocalTrackUpdated, source);
     },
     onTrackMuteChanged: (source, isMuted) => {
       if (!isScreenShareSource(source)) this.#sendDeviceState();

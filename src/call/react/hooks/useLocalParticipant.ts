@@ -5,6 +5,7 @@ import { useRoomState } from './internal/useRoomState';
 const LOCAL_TRACK_EVENTS = [
   RoomEvent.LocalTrackPublished,
   RoomEvent.LocalTrackUnpublished,
+  RoomEvent.LocalTrackUpdated,
   RoomEvent.TrackMuted,
   RoomEvent.TrackUnmuted,
   RoomEvent.Disconnected,
@@ -29,6 +30,14 @@ export const useLocalParticipant = () => {
     LOCAL_TRACK_EVENTS,
     (room) => room.localParticipant.isScreenShareEnabled,
   );
+  const screenShareMode = useRoomState(
+    LOCAL_TRACK_EVENTS,
+    (room) => room.localParticipant.screenShareMode,
+  );
+  const isScreenShareAudioEnabled = useRoomState(
+    LOCAL_TRACK_EVENTS,
+    (room) => room.localParticipant.isScreenShareAudioEnabled,
+  );
   const screenShareStream = useRoomState(
     LOCAL_TRACK_EVENTS,
     (room) => room.localParticipant.screenShareStream,
@@ -40,6 +49,8 @@ export const useLocalParticipant = () => {
     isMicrophoneEnabled,
     isCameraEnabled,
     isScreenShareEnabled,
+    screenShareMode,
+    isScreenShareAudioEnabled,
     screenShareStream,
   };
 };

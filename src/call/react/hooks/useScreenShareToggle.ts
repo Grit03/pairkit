@@ -5,6 +5,8 @@ import type { ScreenShareMode } from '../../core/mediaQuality';
 import {
   getScreenShareErrorMessage,
   isPermissionDenied,
+  saveScreenShareMode,
+  saveShareSystemAudio,
   SYSTEM_AUDIO_DENIED_MESSAGE,
 } from '../localMedia';
 import { useLocalParticipant } from './useLocalParticipant';
@@ -12,20 +14,26 @@ import { useLocalParticipant } from './useLocalParticipant';
 // Screen share counterpart of useTrackToggle. Starting needs a source from
 // the picker, so it is a separate call from stopping.
 export const useScreenShareToggle = () => {
-  const { localParticipant, isScreenShareEnabled } = useLocalParticipant();
+  const {
+    localParticipant,
+    isScreenShareEnabled,
+    screenShareMode,
+    isScreenShareAudioEnabled,
+  } = useLocalParticipant();
   const showToast = useToast();
   // Capturing starts a moment after the pick: no double starts meanwhile.
   const [isPending, setIsPending] = useState(false);
 
-  const start = useCallback(
+  // Captures whatever source the main process was just told to hand out.
+  const capture = useCallback(
     async (
-      sourceId: string,
+      choose: () => Promise<void>,
       mode: ScreenShareMode,
       withSystemAudio: boolean,
     ) => {
       setIsPending(true);
       try {
-        await window.desktop.chooseScreenSource(sourceId, withSystemAudio);
+        await choose();
         const isAudioShared = localParticipant.publishScreenShare(
           await createScreenShareTracks(mode, withSystemAudio),
         );
@@ -55,10 +63,59 @@ export const useScreenShareToggle = () => {
     [localParticipant, showToast],
   );
 
+  const start = useCallback(
+    (sourceId: string, mode: ScreenShareMode, withSystemAudio: boolean) =>
+      capture(
+        () => window.desktop.chooseScreenSource(sourceId, withSystemAudio),
+        mode,
+        withSystemAudio,
+      ),
+    [capture],
+  );
+
   const stop = useCallback(
     () => localParticipant.unpublishTrack('screen_share'),
     [localParticipant],
   );
 
-  return { enabled: isScreenShareEnabled, isPending, start, stop };
+  const changeMode = useCallback(
+    async (mode: ScreenShareMode) => {
+      saveScreenShareMode(mode);
+      try {
+        await localParticipant.setScreenShareMode(mode);
+      } catch (error) {
+        console.error(error);
+        showToast('화질을 바꾸지 못했어요. 다시 시도해 주세요.', 'error');
+      }
+    },
+    [localParticipant, showToast],
+  );
+
+  // Turning sound off just drops its track. Sound can't be added to a
+  // running capture, so turning it on captures the same screen again, with
+  // sound; the main process remembers which screen that is.
+  const changeSystemAudio = useCallback(
+    async (shareSystemAudio: boolean) => {
+      saveShareSystemAudio(shareSystemAudio);
+      if (!shareSystemAudio)
+        return localParticipant.unpublishTrack('screen_share_audio');
+      await capture(
+        () => window.desktop.chooseSharedScreenSource(true),
+        localParticipant.screenShareMode ?? 'text',
+        true,
+      );
+    },
+    [capture, localParticipant],
+  );
+
+  return {
+    enabled: isScreenShareEnabled,
+    isPending,
+    mode: screenShareMode,
+    isSystemAudioShared: isScreenShareAudioEnabled,
+    start,
+    stop,
+    changeMode,
+    changeSystemAudio,
+  };
 };
