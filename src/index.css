@@ -227,7 +227,9 @@ input:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: var(--titlebar-height);
+  /* The border sits just below the caption buttons, which cover exactly
+     --titlebar-height on Windows and would hide a border drawn inside it. */
+  height: calc(var(--titlebar-height) + 1px);
   padding: 0 var(--titlebar-inset-right) 0 var(--titlebar-inset-left);
   border-bottom: 1px solid var(--border);
   /* Same color as the Windows caption buttons (titleBarOverlay in main.ts). */
