@@ -32,12 +32,13 @@
   --glass-blur: blur(20px) saturate(140%);
   --shadow: 0 8px 32px rgb(0 0 0 / 0.45);
   /* Room for the window controls of a frameless (titleBarStyle: hidden) window. */
-  --titlebar-inset-left: 16px;
+  --titlebar-height: 44px;
+  --titlebar-inset-left: 12px;
   --titlebar-inset-right: 148px;
 }
 :root[data-platform='mac'] {
   --titlebar-inset-left: 84px;
-  --titlebar-inset-right: 16px;
+  --titlebar-inset-right: 12px;
 }
 
 * {
@@ -174,9 +175,16 @@ input:focus-visible {
 /* ---------- Call stage ---------- */
 
 .call {
-  position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   background: var(--stage);
+}
+/* Everything below the title bar: videos, status and the control bar. */
+.call-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
 }
 .call[data-idle='true'] {
   cursor: none;
@@ -206,49 +214,67 @@ input:focus-visible {
   app-region: drag; /* the video itself moves the window */
 }
 
-/* Header and controls fade out together when the pointer rests. */
-.call-header,
+/* The controls fade out when the pointer rests. The title bar stays: it is
+   the window's frame. */
 .call-controls {
   transition:
     opacity 0.25s,
     transform 0.25s;
 }
-.call[data-idle='true'] .call-header,
 .call[data-idle='true'] .call-controls {
   opacity: 0;
   pointer-events: none;
-}
-.call[data-idle='true'] .call-header {
-  transform: translateY(-8px);
-}
-.call[data-idle='true'] .call-controls {
   transform: translate(-50%, 8px);
 }
 
 /* ---------- Header ---------- */
 
 .call-header {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  /* The border sits just below the caption buttons, which cover exactly
+     --titlebar-height on Windows and would hide a border drawn inside it. */
+  height: calc(var(--titlebar-height) + 1px);
+  padding: 0 var(--titlebar-inset-right) 0 var(--titlebar-inset-left);
+  border-bottom: 1px solid var(--border);
+  /* Same color as the Windows caption buttons (titleBarOverlay in main.ts). */
+  background: var(--stage);
+}
+.call-header-start,
+.call-header-end {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 52px;
-  padding: 0 var(--titlebar-inset-right) 0 var(--titlebar-inset-left);
-  background: linear-gradient(rgb(0 0 0 / 0.55), transparent);
+  min-width: 0;
+}
+.call-header-end {
+  justify-content: flex-end;
+}
+.call-header-title {
+  /* Centered on the window, not between the window controls, whose width
+     differs per platform (left on macOS, right on Windows). */
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 .room-code,
 .call-timer {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
-  padding: 0 12px;
+  height: 28px;
+  padding: 0 10px;
   border-radius: 8px;
-  background: var(--glass);
-  backdrop-filter: blur(12px);
+  background: var(--surface-2);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -349,7 +375,7 @@ input:focus-visible {
    Side by side on a wide window; on a tall one the tiles grow past half
    the width and wrap into a stack, whichever keeps them bigger. */
 
-.call[data-layout='split'] {
+.call[data-layout='split'] .call-stage {
   --split-gap: 12px;
   display: flex;
   flex-wrap: wrap;
@@ -357,7 +383,7 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   gap: var(--split-gap);
-  padding: 60px 16px 84px;
+  padding: 16px 16px 84px;
   container-type: size;
 }
 .call[data-layout='split'] .remote-tile,
@@ -421,7 +447,7 @@ input:focus-visible {
   justify-content: center;
   gap: 12px;
   width: clamp(160px, 20%, 260px);
-  padding: 48px 0 72px; /* clear of the header and the control bar */
+  padding: 0 0 72px; /* clear of the control bar */
   overflow-y: auto;
 }
 .tile-strip .tile,
@@ -440,7 +466,7 @@ input:focus-visible {
   align-content: center;
   justify-content: center;
   gap: var(--grid-gap);
-  padding: 60px 16px 84px;
+  padding: 16px 16px 84px;
   container-type: size;
 }
 .tile-layout[data-view='grid'] .tile {
@@ -535,14 +561,12 @@ input:focus-visible {
   display: none;
 }
 
-/* "You are sharing" pill in the header, with a one-click stop. Room info
-   sits on the left and live status on the right. */
+/* "You are sharing" pill in the title bar, with a one-click stop. */
 .screen-share-badge {
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: 28px;
   padding: 0 4px 0 12px;
   border-radius: 8px;
   background: rgb(61 214 140 / 0.16);
