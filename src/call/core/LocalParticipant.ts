@@ -22,6 +22,7 @@ export type PublishedTrack = { source: TrackSource; track: MediaStreamTrack };
 type LocalParticipantListeners = {
   onTrackPublished: (source: TrackSource, track: MediaStreamTrack) => void;
   onTrackUnpublished: (source: TrackSource) => void;
+  onTrackSettingsChanged: (source: TrackSource) => void;
   onTrackMuteChanged: (source: TrackSource, isMuted: boolean) => void;
 };
 
@@ -77,15 +78,14 @@ export class LocalParticipant {
     return track ? getScreenShareMode(track) : null;
   }
 
-  // Changes the quality of the screen being shared, in place. Announced like
-  // a new publish so the sender limits follow the new mode (same track, so
-  // replaceTrack is a no-op and nothing is renegotiated).
+  // Changes the quality of the screen being shared, in place: the same
+  // track keeps going, only its constraints and the sending limits change.
   async setScreenShareMode(mode: ScreenShareMode) {
     const track = this.#tracks.get('screen_share');
     if (!track) return;
     await applyScreenShareMode(track, mode);
     if (this.#tracks.get('screen_share') !== track) return;
-    this.#listeners.onTrackPublished('screen_share', track);
+    this.#listeners.onTrackSettingsChanged('screen_share');
   }
 
   // Takes ownership of `track`: stops the track it replaces (e.g. another

@@ -5,6 +5,7 @@ import { useRoomState } from './internal/useRoomState';
 const LOCAL_TRACK_EVENTS = [
   RoomEvent.LocalTrackPublished,
   RoomEvent.LocalTrackUnpublished,
+  RoomEvent.LocalTrackUpdated,
   RoomEvent.TrackMuted,
   RoomEvent.TrackUnmuted,
   RoomEvent.Disconnected,

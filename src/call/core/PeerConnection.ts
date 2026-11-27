@@ -119,6 +119,12 @@ export class PeerConnection {
     }
   }
 
+  // The track's own settings changed (e.g. the screen share quality), so the
+  // encoder limits derived from them are applied again. Nothing is renegotiated.
+  refreshSenderLimits(source: TrackSource) {
+    this.#applySenderLimits(source);
+  }
+
   // Send no more pixels than the other side can show.
   limitOutgoingVideo(source: VideoSource, maxHeight: number | null) {
     this.#outgoingVideoMaxHeights.set(source, maxHeight);
