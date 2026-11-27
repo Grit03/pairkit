@@ -215,23 +215,23 @@ input:focus-visible {
 .call[data-idle='true'] .call-controls {
   opacity: 0;
   pointer-events: none;
-}
-.call[data-idle='true'] .call-controls {
   transform: translate(-50%, 8px);
 }
 
 /* ---------- Header ---------- */
 
 .call-header {
+  position: relative;
   flex: none;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   height: var(--titlebar-height);
   padding: 0 var(--titlebar-inset-right) 0 var(--titlebar-inset-left);
   border-bottom: 1px solid var(--border);
-  background: var(--surface-1);
+  /* Same color as the Windows caption buttons (titleBarOverlay in main.ts). */
+  background: var(--stage);
 }
 .call-header-start,
 .call-header-end {
@@ -244,6 +244,12 @@ input:focus-visible {
   justify-content: flex-end;
 }
 .call-header-title {
+  /* Centered on the window, not between the window controls, whose width
+     differs per platform (left on macOS, right on Windows). */
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;

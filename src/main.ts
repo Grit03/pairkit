@@ -15,7 +15,11 @@ import { setupScreenSharingMain } from './main/screenSharing';
 // Windows installer shortcut handling (Forge template).
 if (started) app.quit();
 
+// The call screen's title bar (--titlebar-height in index.css).
 const TITLEBAR_HEIGHT = 44;
+// In the mini window there is no title bar. macOS hides its buttons there;
+// the Windows/Linux caption buttons can't be hidden, so they shrink instead.
+const MINI_TITLEBAR_HEIGHT = 28;
 const MINI_SIZE = { width: 360, height: 203 };
 const SCREEN_MARGIN = 24;
 const normalBoundsByWindow = new WeakMap<BrowserWindow, Rectangle>();
@@ -37,12 +41,20 @@ const createWindow = () => {
     backgroundColor: '#111',
     // https://www.electronjs.org/docs/latest/tutorial/custom-title-bar
     titleBarStyle: 'hidden',
-    // Window controls centered in the 44px title bar of the call screen
-    // (--titlebar-height in index.css).
+    // Window controls centered in the title bar. On Windows/Linux the caption
+    // buttons draw their own background: --stage, the color of both the
+    // lobby and the call's title bar, so they sit on it without a seam
+    // (the system default can be a light bar on this dark app).
     // https://www.electronjs.org/docs/latest/api/structures/base-window-options
     ...(process.platform === 'darwin'
       ? { trafficLightPosition: { x: 16, y: 16 } }
-      : { titleBarOverlay: { height: TITLEBAR_HEIGHT } }),
+      : {
+          titleBarOverlay: {
+            color: '#0b0b0d',
+            symbolColor: '#f4f4f5',
+            height: TITLEBAR_HEIGHT,
+          },
+        }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       // Keep decoding/painting the call while another app has focus.
@@ -77,6 +89,7 @@ const setMiniMode = (window: BrowserWindow, isMini: boolean) => {
     // visibleOnFullScreen: macOS only, also float above fullscreen apps.
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     if (process.platform === 'darwin') window.setWindowButtonVisibility(false);
+    else window.setTitleBarOverlay({ height: MINI_TITLEBAR_HEIGHT });
     return;
   }
 
@@ -84,6 +97,7 @@ const setMiniMode = (window: BrowserWindow, isMini: boolean) => {
   window.setVisibleOnAllWorkspaces(false);
   window.setAspectRatio(0);
   if (process.platform === 'darwin') window.setWindowButtonVisibility(true);
+  else window.setTitleBarOverlay({ height: TITLEBAR_HEIGHT });
   const normalBounds = normalBoundsByWindow.get(window);
   if (normalBounds) window.setBounds(normalBounds);
 };
