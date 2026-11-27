@@ -138,10 +138,11 @@ export function ScreenSharePicker({
       ref={dialogRef}
       className="dialog screen-picker"
       aria-labelledby={titleId}
+      // Light dismiss: a click on the backdrop (never inside the dialog,
+      // padding included) or Esc closes it, then onClose runs.
+      // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog#closedby
+      closedby="any"
       onClose={onCancel}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onCancel();
-      }}
     >
       <header className="dialog-header">
         <h2 id={titleId}>화면 공유</h2>

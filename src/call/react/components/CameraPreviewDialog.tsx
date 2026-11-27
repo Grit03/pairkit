@@ -105,11 +105,11 @@ export function CameraPreviewDialog({
       ref={dialogRef}
       className="dialog"
       aria-labelledby={titleId}
+      // Light dismiss: a click on the backdrop (never inside the dialog,
+      // padding included) or Esc closes it, then onClose runs.
+      // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog#closedby
+      closedby="any"
       onClose={onCancel}
-      // A click on the dialog element itself is a click on the backdrop.
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onCancel();
-      }}
     >
       <header className="dialog-header">
         <h2 id={titleId}>비디오 설정</h2>
