@@ -56,7 +56,6 @@ type ScreenSharePickerProps = {
     sourceId: string,
     mode: ScreenShareMode,
     withSystemAudio: boolean,
-    canShareSystemAudio: boolean,
   ) => void;
   onCancel: () => void;
 };
@@ -135,12 +134,7 @@ export function ScreenSharePicker({
     if (!sourceId) return;
     saveScreenShareMode(mode);
     if (canShareSystemAudio) saveShareSystemAudio(shareSystemAudio);
-    onConfirm(
-      sourceId,
-      mode,
-      canShareSystemAudio && shareSystemAudio,
-      canShareSystemAudio,
-    );
+    onConfirm(sourceId, mode, canShareSystemAudio && shareSystemAudio);
   };
 
   return createPortal(

@@ -9,6 +9,7 @@ import {
   type DesktopCapturerSource,
   type Video,
 } from 'electron';
+import { canShareSystemAudio } from '../shared/systemAudioSupport';
 
 // Main-process half of screen sharing, set up in one call.
 // Flow: the renderer draws its own picker from `get-screen-sources`,
@@ -43,6 +44,10 @@ const THUMBNAIL_JPEG_QUALITY = 70;
 // needs, so no thumbnails stay in memory.
 const listedSourcesByContents = new Map<number, Video[]>();
 const chosenSourceByContents = new Map<number, ChosenSource>();
+// The source handed out last: the screen being shared, or the one shared
+// most recently. The renderer asks for it again only while sharing, to
+// capture the same screen with its sound, without a new listing.
+const sharedSourceByContents = new Map<number, Video>();
 
 // macOS has no prompt API for screen recording: the first capture attempt
 // (getSources) shows it, and the grant only applies after a relaunch.
@@ -53,31 +58,6 @@ const getScreenPermission = (): ScreenSourceList['permission'] =>
   systemPreferences.getMediaAccessStatus('screen') === 'granted'
     ? 'granted'
     : 'denied';
-
-// 'loopback' captures system audio "on Windows and on macOS 14.2 and later"
-// (session docs; the bundled electron.d.ts still says Windows only). On macOS
-// it comes from the CoreAudio tap, Chromium's default since Electron 39.
-// Older macOS has no tap, so the option is hidden there.
-// https://www.electronjs.org/docs/latest/api/session#sessetdisplaymediarequesthandlerhandler-opts
-// https://www.electronjs.org/docs/latest/api/desktop-capturer#macos-versions-142-or-higher
-const MAC_SYSTEM_AUDIO_MIN_VERSION = [14, 2];
-
-const isAtLeast = (version: string, minimum: number[]) => {
-  const parts = version.split('.').map(Number);
-  for (const [index, required] of minimum.entries()) {
-    const part = parts[index] ?? 0;
-    if (part !== required) return part > required;
-  }
-  return true;
-};
-
-// Windows always has 'loopback' (WASAPI). restrictOwnAudio (see
-// localTracks.ts) asks the capturer to leave out the sound PairKit itself
-// plays, so the other person's voice does not go back to them.
-const canShareSystemAudio = () =>
-  process.platform === 'win32' ||
-  (process.platform === 'darwin' &&
-    isAtLeast(process.getSystemVersion(), MAC_SYSTEM_AUDIO_MIN_VERSION));
 
 const toScreenSource = (source: DesktopCapturerSource): ScreenSource => ({
   id: source.id,
@@ -147,6 +127,20 @@ export const setupScreenSharingMain = (isAppUrl: (url: string) => boolean) => {
     },
   );
 
+  // Hands out the last shared source again, e.g. with its sound this time.
+  ipcMain.handle(
+    'choose-shared-screen-source',
+    (event, withSystemAudio: unknown) => {
+      const source = sharedSourceByContents.get(event.sender.id);
+      if (!isTrusted(event) || !source || typeof withSystemAudio !== 'boolean')
+        throw new Error('Rejected choose-shared-screen-source request');
+      chosenSourceByContents.set(event.sender.id, {
+        source,
+        withSystemAudio: withSystemAudio && canShareSystemAudio(),
+      });
+    },
+  );
+
   // Granting screen recording only takes effect in a new process on macOS.
   // https://www.electronjs.org/docs/latest/api/app#apprelaunchoptions
   ipcMain.on('relaunch-app', (event) => {
@@ -166,6 +160,7 @@ export const setupScreenSharingMain = (isAppUrl: (url: string) => boolean) => {
     const chosen = contents && chosenSourceByContents.get(contents.id);
     if (contents) chosenSourceByContents.delete(contents.id);
     if (!frame || !chosen || !isAppUrl(frame.url)) return callback(null);
+    sharedSourceByContents.set(contents.id, chosen.source);
     // Same shape as the desktopCapturer docs example:
     // callback({ video: sources[0], audio: 'loopback' })
     const streams: Electron.Streams = { video: chosen.source };
@@ -180,6 +175,7 @@ export const setupScreenSharingMain = (isAppUrl: (url: string) => boolean) => {
     contents.once('destroyed', () => {
       listedSourcesByContents.delete(contentsId);
       chosenSourceByContents.delete(contentsId);
+      sharedSourceByContents.delete(contentsId);
     });
   });
 };

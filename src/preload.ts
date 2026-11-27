@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { DeviceSource } from './call/core/LocalParticipant';
 import type { ScreenSourceList } from './main/screenSharing';
+import { canShareSystemAudio } from './shared/systemAudioSupport';
 
 export type { ScreenSource, ScreenSourceList } from './main/screenSharing';
 
@@ -24,6 +25,11 @@ const desktopApi = {
     withSystemAudio: boolean,
   ): Promise<void> =>
     ipcRenderer.invoke('choose-screen-source', sourceId, withSystemAudio),
+  // The next getDisplayMedia call captures the screen being shared again.
+  chooseSharedScreenSource: (withSystemAudio: boolean): Promise<void> =>
+    ipcRenderer.invoke('choose-shared-screen-source', withSystemAudio),
+  // Fixed for the OS version, so known up front (no listing needed).
+  canShareSystemAudio: canShareSystemAudio(),
   relaunchApp: () => ipcRenderer.send('relaunch-app'),
 };
 

@@ -11,11 +11,6 @@ import {
 } from '../localMedia';
 import { useLocalParticipant } from './useLocalParticipant';
 
-// What the current share was started from, so its settings can be changed
-// later without the picker. One share at a time in the whole app.
-let currentShare: { sourceId: string; canShareSystemAudio: boolean } | null =
-  null;
-
 // Screen share counterpart of useTrackToggle. Starting needs a source from
 // the picker, so it is a separate call from stopping.
 export const useScreenShareToggle = () => {
@@ -29,20 +24,19 @@ export const useScreenShareToggle = () => {
   // Capturing starts a moment after the pick: no double starts meanwhile.
   const [isPending, setIsPending] = useState(false);
 
-  const start = useCallback(
+  // Captures whatever source the main process was just told to hand out.
+  const capture = useCallback(
     async (
-      sourceId: string,
+      choose: () => Promise<void>,
       mode: ScreenShareMode,
       withSystemAudio: boolean,
-      canShareSystemAudio: boolean,
     ) => {
       setIsPending(true);
       try {
-        await window.desktop.chooseScreenSource(sourceId, withSystemAudio);
+        await choose();
         const isAudioShared = localParticipant.publishScreenShare(
           await createScreenShareTracks(mode, withSystemAudio),
         );
-        currentShare = { sourceId, canShareSystemAudio };
         // The picture is shared either way; say why there is no sound.
         if (withSystemAudio && !isAudioShared) {
           showToast(SYSTEM_AUDIO_DENIED_MESSAGE, 'error', {
@@ -69,6 +63,16 @@ export const useScreenShareToggle = () => {
     [localParticipant, showToast],
   );
 
+  const start = useCallback(
+    (sourceId: string, mode: ScreenShareMode, withSystemAudio: boolean) =>
+      capture(
+        () => window.desktop.chooseScreenSource(sourceId, withSystemAudio),
+        mode,
+        withSystemAudio,
+      ),
+    [capture],
+  );
+
   const stop = useCallback(
     () => localParticipant.unpublishTrack('screen_share'),
     [localParticipant],
@@ -87,30 +91,21 @@ export const useScreenShareToggle = () => {
     [localParticipant, showToast],
   );
 
-  // Turning sound off just drops its track. Turning it on needs a new
-  // capture of the same source, with sound: the main process only hands
-  // out a source from its latest listing, so list once more first.
+  // Turning sound off just drops its track. Sound can't be added to a
+  // running capture, so turning it on captures the same screen again, with
+  // sound; the main process remembers which screen that is.
   const changeSystemAudio = useCallback(
     async (shareSystemAudio: boolean) => {
       saveShareSystemAudio(shareSystemAudio);
       if (!shareSystemAudio)
         return localParticipant.unpublishTrack('screen_share_audio');
-      if (!currentShare) return;
-      const { sourceId, canShareSystemAudio } = currentShare;
-      try {
-        await window.desktop.getScreenSources();
-      } catch (error) {
-        console.error(error);
-        return showToast(getScreenShareErrorMessage(error), 'error');
-      }
-      await start(
-        sourceId,
+      await capture(
+        () => window.desktop.chooseSharedScreenSource(true),
         localParticipant.screenShareMode ?? 'text',
         true,
-        canShareSystemAudio,
       );
     },
-    [localParticipant, showToast, start],
+    [capture, localParticipant],
   );
 
   return {
@@ -118,7 +113,6 @@ export const useScreenShareToggle = () => {
     isPending,
     mode: screenShareMode,
     isSystemAudioShared: isScreenShareAudioEnabled,
-    canShareSystemAudio: currentShare?.canShareSystemAudio ?? false,
     start,
     stop,
     changeMode,

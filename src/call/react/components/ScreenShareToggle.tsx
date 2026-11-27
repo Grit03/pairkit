@@ -23,9 +23,9 @@ export function ScreenShareToggle() {
       </ControlButton>
       {isPickerOpen ? (
         <ScreenSharePicker
-          onConfirm={(sourceId, mode, withSystemAudio, canShareSystemAudio) => {
+          onConfirm={(sourceId, mode, withSystemAudio) => {
             setIsPickerOpen(false);
-            void start(sourceId, mode, withSystemAudio, canShareSystemAudio);
+            void start(sourceId, mode, withSystemAudio);
           }}
           onCancel={() => setIsPickerOpen(false)}
         />

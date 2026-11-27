@@ -12,7 +12,6 @@ export function ScreenShareSettingsMenu() {
     isPending,
     mode,
     isSystemAudioShared,
-    canShareSystemAudio,
     changeMode,
     changeSystemAudio,
   } = useScreenShareToggle();
@@ -47,7 +46,7 @@ export function ScreenShareSettingsMenu() {
             </label>
           ))}
         </fieldset>
-        {canShareSystemAudio ? (
+        {window.desktop.canShareSystemAudio ? (
           <label className="share-settings-option share-settings-audio">
             <Volume2 aria-hidden />
             <span>
