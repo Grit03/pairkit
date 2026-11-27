@@ -99,14 +99,20 @@ function ScreenShareBadge() {
   );
 }
 
-// Top strip: what room you're in, how long you've been talking, and
-// whether your screen is going out.
+// The title bar: the room to share on the left, the app name in the
+// middle, and what is live (call time, your shared screen) on the right.
+// It is also where the frameless window is dragged from.
 export function CallHeader() {
   return (
     <header className="call-header">
-      <RoomCodeBadge />
-      <CallTimer />
-      <ScreenShareBadge />
+      <div className="call-header-start">
+        <RoomCodeBadge />
+      </div>
+      <span className="call-header-title">PairKit</span>
+      <div className="call-header-end">
+        <CallTimer />
+        <ScreenShareBadge />
+      </div>
     </header>
   );
 }

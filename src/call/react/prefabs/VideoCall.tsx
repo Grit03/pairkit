@@ -78,60 +78,62 @@ export function VideoCall() {
       data-idle={hidesChrome}
       data-layout={layout}
     >
-      {layout === 'screen' ? (
-        <ScreenShareLayout tiles={tiles} focused={focused} onFocus={focus} />
-      ) : (
-        <>
-          <RemoteCamera />
-          <LocalVideo />
-        </>
-      )}
-      <RemoteScreenShareAudio />
       <CallHeader />
-      <div className="call-controls" role="toolbar" aria-label="통화 제어">
-        <TrackToggle source="microphone" />
-        {/* No room for a preview in the mini window: the camera just turns on. */}
-        <CameraToggle canPreview={!isMini} />
-        {/* No room for the picker in the mini window, but sharing can
-            always be stopped from where you are. */}
-        {isMini && !isScreenShareEnabled ? null : <ScreenShareToggle />}
-        {isMini ? null : layout === 'screen' ? (
-          <ControlButton
-            label={isGrid ? '하나만 크게 보기' : '모두 같은 크기로 보기'}
-            aria-pressed={isGrid}
-            onClick={toggleGrid}
-          >
-            {isGrid ? (
-              <RectangleHorizontal aria-hidden />
-            ) : (
-              <LayoutGrid aria-hidden />
-            )}
-          </ControlButton>
+      <div className="call-stage">
+        {layout === 'screen' ? (
+          <ScreenShareLayout tiles={tiles} focused={focused} onFocus={focus} />
         ) : (
+          <>
+            <RemoteCamera />
+            <LocalVideo />
+          </>
+        )}
+        <RemoteScreenShareAudio />
+        <div className="call-controls" role="toolbar" aria-label="통화 제어">
+          <TrackToggle source="microphone" />
+          {/* No room for a preview in the mini window: the camera just turns on. */}
+          <CameraToggle canPreview={!isMini} />
+          {/* No room for the picker in the mini window, but sharing can
+            always be stopped from where you are. */}
+          {isMini && !isScreenShareEnabled ? null : <ScreenShareToggle />}
+          {isMini ? null : layout === 'screen' ? (
+            <ControlButton
+              label={isGrid ? '하나만 크게 보기' : '모두 같은 크기로 보기'}
+              aria-pressed={isGrid}
+              onClick={toggleGrid}
+            >
+              {isGrid ? (
+                <RectangleHorizontal aria-hidden />
+              ) : (
+                <LayoutGrid aria-hidden />
+              )}
+            </ControlButton>
+          ) : (
+            <ControlButton
+              label={isSplit ? '기본 화면으로 보기' : '분할 화면으로 보기'}
+              aria-pressed={isSplit}
+              onClick={toggleViewMode}
+            >
+              {isSplit ? (
+                <RectangleHorizontal aria-hidden />
+              ) : (
+                <Columns2 aria-hidden />
+              )}
+            </ControlButton>
+          )}
           <ControlButton
-            label={isSplit ? '기본 화면으로 보기' : '분할 화면으로 보기'}
-            aria-pressed={isSplit}
-            onClick={toggleViewMode}
+            label={isMini ? '크게 보기' : '작게 띄우기'}
+            onClick={toggleMini}
           >
-            {isSplit ? (
-              <RectangleHorizontal aria-hidden />
+            {isMini ? (
+              <Maximize2 aria-hidden />
             ) : (
-              <Columns2 aria-hidden />
+              <PictureInPicture2 aria-hidden />
             )}
           </ControlButton>
-        )}
-        <ControlButton
-          label={isMini ? '크게 보기' : '작게 띄우기'}
-          onClick={toggleMini}
-        >
-          {isMini ? (
-            <Maximize2 aria-hidden />
-          ) : (
-            <PictureInPicture2 aria-hidden />
-          )}
-        </ControlButton>
-        <span className="call-controls-divider" aria-hidden />
-        <DisconnectButton />
+          <span className="call-controls-divider" aria-hidden />
+          <DisconnectButton />
+        </div>
       </div>
     </div>
   );

@@ -10,23 +10,35 @@
   --border: rgb(255 255 255 / 0.08);
   --text: #f4f4f5;
   --muted: #a1a1aa;
-  --accent: #c8875a;
-  --accent-hover: #d6976b;
+  /* Brand: indigo to violet. Kept clear of the status colors (green live,
+     red off, amber warning) so an accent never reads as a state. */
+  --accent: #7c83ff;
+  --accent-hover: #9198ff;
+  --accent-soft: rgb(124 131 255 / 0.12);
+  --brand-from: #5b63f0;
+  --brand-to: #8b5cf6;
+  --brand-gradient: linear-gradient(135deg, var(--brand-from), var(--brand-to));
   --danger: #e5484d;
   --danger-hover: #f2555a;
   --off-bg: rgb(229 72 77 / 0.18);
   --off-fg: #ff7a7e;
   --live: #3dd68c;
   --warn: #f5b74f;
-  --glass: rgb(23 23 26 / 0.78);
+  /* Frosted panels over video or the lobby glow. */
+  --glass: rgb(23 23 28 / 0.62);
+  --glass-strong: rgb(23 23 28 / 0.78);
+  --glass-border: rgb(255 255 255 / 0.1);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --glass-blur: blur(20px) saturate(140%);
   --shadow: 0 8px 32px rgb(0 0 0 / 0.45);
   /* Room for the window controls of a frameless (titleBarStyle: hidden) window. */
-  --titlebar-inset-left: 16px;
+  --titlebar-height: 44px;
+  --titlebar-inset-left: 12px;
   --titlebar-inset-right: 148px;
 }
 :root[data-platform='mac'] {
   --titlebar-inset-left: 84px;
-  --titlebar-inset-right: 16px;
+  --titlebar-inset-right: 12px;
 }
 
 * {
@@ -76,11 +88,11 @@ input:focus-visible {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: radial-gradient(
-    circle at 50% 0%,
-    rgb(200 135 90 / 0.14),
-    transparent 60%
-  );
+  /* Two soft brand glows behind the frosted card. */
+  background:
+    radial-gradient(circle at 30% 20%, rgb(91 99 240 / 0.3), transparent 45%),
+    radial-gradient(circle at 72% 78%, rgb(139 92 246 / 0.22), transparent 45%),
+    var(--stage);
 }
 .lobby-card {
   width: min(360px, 100%);
@@ -89,21 +101,19 @@ input:focus-visible {
   align-items: center;
   gap: 8px;
   padding: 32px 28px 28px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 20px;
-  background: var(--surface-1);
-  box-shadow: var(--shadow);
+  background: rgb(255 255 255 / 0.04);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow), var(--glass-highlight);
   text-align: center;
 }
 .lobby-logo {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   margin-bottom: 8px;
-  border-radius: 14px;
-  background: var(--accent);
-  color: #1a120c;
+  border-radius: 15px;
+  box-shadow: 0 8px 24px rgb(91 99 240 / 0.4);
 }
 .lobby-card h1 {
   margin: 0;
@@ -128,9 +138,9 @@ input:focus-visible {
 .lobby-field input {
   width: 100%;
   padding: 12px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 10px;
-  background: var(--stage);
+  background: rgb(0 0 0 / 0.35);
   color: var(--text);
   font: inherit;
   font-size: 16px;
@@ -149,13 +159,13 @@ input:focus-visible {
   margin-top: 12px;
   padding: 12px;
   border-radius: 10px;
-  background: var(--accent);
-  color: #1a120c;
+  background: var(--brand-gradient);
+  color: #fff;
   font-weight: 600;
-  transition: background 0.15s;
+  transition: filter 0.15s;
 }
 .lobby-join:hover {
-  background: var(--accent-hover);
+  filter: brightness(1.1);
 }
 .lobby-join svg {
   width: 18px;
@@ -165,9 +175,16 @@ input:focus-visible {
 /* ---------- Call stage ---------- */
 
 .call {
-  position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   background: var(--stage);
+}
+/* Everything below the title bar: videos, status and the control bar. */
+.call-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
 }
 .call[data-idle='true'] {
   cursor: none;
@@ -197,49 +214,67 @@ input:focus-visible {
   app-region: drag; /* the video itself moves the window */
 }
 
-/* Header and controls fade out together when the pointer rests. */
-.call-header,
+/* The controls fade out when the pointer rests. The title bar stays: it is
+   the window's frame. */
 .call-controls {
   transition:
     opacity 0.25s,
     transform 0.25s;
 }
-.call[data-idle='true'] .call-header,
 .call[data-idle='true'] .call-controls {
   opacity: 0;
   pointer-events: none;
-}
-.call[data-idle='true'] .call-header {
-  transform: translateY(-8px);
-}
-.call[data-idle='true'] .call-controls {
   transform: translate(-50%, 8px);
 }
 
 /* ---------- Header ---------- */
 
 .call-header {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  /* The border sits just below the caption buttons, which cover exactly
+     --titlebar-height on Windows and would hide a border drawn inside it. */
+  height: calc(var(--titlebar-height) + 1px);
+  padding: 0 var(--titlebar-inset-right) 0 var(--titlebar-inset-left);
+  border-bottom: 1px solid var(--border);
+  /* Same color as the Windows caption buttons (titleBarOverlay in main.ts). */
+  background: var(--stage);
+}
+.call-header-start,
+.call-header-end {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 52px;
-  padding: 0 var(--titlebar-inset-right) 0 var(--titlebar-inset-left);
-  background: linear-gradient(rgb(0 0 0 / 0.55), transparent);
+  min-width: 0;
+}
+.call-header-end {
+  justify-content: flex-end;
+}
+.call-header-title {
+  /* Centered on the window, not between the window controls, whose width
+     differs per platform (left on macOS, right on Windows). */
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 .room-code,
 .call-timer {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
-  padding: 0 12px;
+  height: 28px;
+  padding: 0 10px;
   border-radius: 8px;
-  background: var(--glass);
-  backdrop-filter: blur(12px);
+  background: var(--surface-2);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -279,7 +314,7 @@ input:focus-visible {
 .self-view {
   position: absolute;
   right: 20px;
-  bottom: 96px;
+  bottom: 88px;
   width: clamp(160px, 22%, 280px);
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -293,7 +328,11 @@ input:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scaleX(-1); /* mirror self view */
+}
+/* Mirrored on screen only; the camera is sent as it is. */
+.self-view[data-mirrored='true'] .self-view-video,
+.camera-preview-stage[data-mirrored='true'] .camera-preview-video {
+  transform: scaleX(-1);
 }
 .self-view[data-camera-off='true'] .self-view-video {
   visibility: hidden;
@@ -336,7 +375,7 @@ input:focus-visible {
    Side by side on a wide window; on a tall one the tiles grow past half
    the width and wrap into a stack, whichever keeps them bigger. */
 
-.call[data-layout='split'] {
+.call[data-layout='split'] .call-stage {
   --split-gap: 12px;
   display: flex;
   flex-wrap: wrap;
@@ -344,7 +383,7 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   gap: var(--split-gap);
-  padding: 60px 16px 92px;
+  padding: 16px 16px 84px;
   container-type: size;
 }
 .call[data-layout='split'] .remote-tile,
@@ -408,7 +447,7 @@ input:focus-visible {
   justify-content: center;
   gap: 12px;
   width: clamp(160px, 20%, 260px);
-  padding: 48px 0 80px; /* clear of the header and the control bar */
+  padding: 0 0 72px; /* clear of the control bar */
   overflow-y: auto;
 }
 .tile-strip .tile,
@@ -427,7 +466,7 @@ input:focus-visible {
   align-content: center;
   justify-content: center;
   gap: var(--grid-gap);
-  padding: 60px 16px 92px;
+  padding: 16px 16px 84px;
   container-type: size;
 }
 .tile-layout[data-view='grid'] .tile {
@@ -522,14 +561,12 @@ input:focus-visible {
   display: none;
 }
 
-/* "You are sharing" pill in the header, with a one-click stop. Room info
-   sits on the left and live status on the right. */
+/* "You are sharing" pill in the title bar, with a one-click stop. */
 .screen-share-badge {
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: 28px;
   padding: 0 4px 0 12px;
   border-radius: 8px;
   background: rgb(61 214 140 / 0.16);
@@ -746,17 +783,17 @@ input:focus-visible {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px;
-  border: 1px solid var(--border);
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--glass-border);
   border-radius: 999px;
   background: var(--glass);
-  backdrop-filter: blur(16px);
-  box-shadow: var(--shadow);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow), var(--glass-highlight);
 }
 .call-controls-divider {
   width: 1px;
-  height: 24px;
+  height: 22px;
   margin: 0 2px;
   background: var(--border);
 }
@@ -765,8 +802,8 @@ input:focus-visible {
   position: relative;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   background: var(--surface-3);
   color: var(--text);
@@ -782,8 +819,8 @@ input:focus-visible {
   transform: scale(0.95);
 }
 .control svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   stroke-width: 2;
 }
 .control[data-tone='off'] {
@@ -801,7 +838,7 @@ input:focus-visible {
   background: rgb(61 214 140 / 0.28);
 }
 .control[data-tone='danger'] {
-  width: 64px;
+  width: 56px;
   border-radius: 999px;
   background: var(--danger);
   color: #fff;
@@ -914,10 +951,10 @@ input:focus-visible {
   gap: 10px;
   max-width: 100%;
   padding: 10px 8px 10px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 10px;
-  background: var(--glass);
-  backdrop-filter: blur(12px);
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-blur);
   box-shadow: var(--shadow);
   font-size: 13px;
   color: var(--text);
@@ -1009,15 +1046,17 @@ input:focus-visible {
   max-height: calc(100% - 32px);
   overflow-y: auto;
   padding: 20px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 16px;
-  background: var(--surface-1);
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-blur);
   color: var(--text);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow), var(--glass-highlight);
   app-region: no-drag;
 }
 .dialog::backdrop {
-  background: rgb(0 0 0 / 0.6);
+  background: rgb(0 0 0 / 0.5);
+  backdrop-filter: blur(4px);
 }
 .dialog[open] {
   display: flex;
@@ -1064,7 +1103,6 @@ input:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scaleX(-1); /* mirrored, like the self view */
 }
 .dialog-spinner {
   width: 28px;
@@ -1220,11 +1258,11 @@ input:focus-visible {
   background: #3a3a41;
 }
 .dialog-primary {
-  background: var(--accent);
-  color: #1a120c;
+  background: var(--brand-gradient);
+  color: #fff;
 }
 .dialog-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  filter: brightness(1.1);
 }
 .dialog-primary:disabled {
   opacity: 0.5;
@@ -1281,16 +1319,18 @@ input:focus-visible {
 .screen-picker-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  /* Rows hug the cards: no stretched empty space under the names. */
+  align-content: start;
   gap: 12px;
-  min-height: 180px;
   max-height: 340px;
   overflow-y: auto;
   padding: 2px;
 }
 .screen-picker-status {
   grid-column: 1 / -1;
-  align-self: center;
-  justify-self: center;
+  display: grid;
+  place-items: center;
+  min-height: 120px;
   margin: 0;
   color: var(--muted);
   font-size: 13px;
@@ -1337,6 +1377,42 @@ input:focus-visible {
   width: 28px;
   height: 28px;
 }
+.screen-picker-skeleton {
+  pointer-events: none;
+}
+.screen-picker-skeleton .screen-picker-thumbnail,
+.screen-picker-skeleton .screen-picker-name {
+  border-radius: 6px;
+  background: var(--surface-3);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+.screen-picker-skeleton .screen-picker-thumbnail {
+  border-radius: 8px;
+}
+.screen-picker-skeleton .screen-picker-name {
+  width: 60%;
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen-picker-skeleton * {
+    animation: none;
+  }
+}
+.screen-picker-audio:has(input:disabled) {
+  cursor: default;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .screen-picker-name {
   overflow: hidden;
   font-size: 13px;
@@ -1370,7 +1446,7 @@ input:focus-visible {
 }
 .screen-picker-mode:has(input:checked) {
   border-color: var(--accent);
-  background: rgb(200 135 90 / 0.1);
+  background: var(--accent-soft);
 }
 .screen-picker-mode input {
   margin: 0;
@@ -1400,7 +1476,7 @@ input:focus-visible {
 }
 .screen-picker-audio:has(input:checked) {
   border-color: var(--accent);
-  background: rgb(200 135 90 / 0.1);
+  background: var(--accent-soft);
 }
 .screen-picker-audio > svg {
   flex: none;
