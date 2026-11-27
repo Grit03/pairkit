@@ -17,7 +17,6 @@ import {
   saveScreenShareMode,
   saveShareSystemAudio,
 } from '../localMedia';
-import { useBackdropDismiss } from '../hooks/internal/useBackdropDismiss';
 
 type SourceKind = ScreenSource['kind'];
 
@@ -57,7 +56,6 @@ export function ScreenSharePicker({
 }: ScreenSharePickerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const backdropDismiss = useBackdropDismiss(onCancel);
   const [listing, setListing] = useState<Listing>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [kind, setKind] = useState<SourceKind>('screen');
@@ -127,8 +125,11 @@ export function ScreenSharePicker({
       ref={dialogRef}
       className="dialog screen-picker"
       aria-labelledby={titleId}
+      // Light dismiss: a click on the backdrop (never inside the dialog,
+      // padding included) or Esc closes it, then onClose runs.
+      // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog#closedby
+      closedby="any"
       onClose={onCancel}
-      {...backdropDismiss}
     >
       <header className="dialog-header">
         <h2 id={titleId}>화면 공유</h2>
