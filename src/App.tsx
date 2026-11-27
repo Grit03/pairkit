@@ -1,8 +1,9 @@
-import { ArrowRight, Video } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { DisconnectReason } from './call/core/Room';
 import { CallRoom } from './call/react/components/CallRoom';
 import { VideoCall } from './call/react/prefabs/VideoCall';
+import { LogoMark } from './ui/LogoMark';
 
 const createRoomCode = () => crypto.randomUUID().slice(0, 6);
 
@@ -18,9 +19,7 @@ function Lobby({ onJoin }: { onJoin: (roomCode: string) => void }) {
   return (
     <main className="lobby">
       <form className="lobby-card" onSubmit={handleSubmit}>
-        <div className="lobby-logo" aria-hidden>
-          <Video />
-        </div>
+        <LogoMark className="lobby-logo" />
         <h1>PairKit</h1>
         <p>같은 방 코드를 입력한 사람과 1:1로 연결돼요.</p>
         <label className="lobby-field">
