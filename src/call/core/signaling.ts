@@ -1,3 +1,5 @@
+import { logDiagnostic } from './diagnostics';
+
 // Whether our camera and mic are on, as the other person should show it.
 export type DeviceState = {
   isCameraEnabled: boolean;
@@ -25,6 +27,60 @@ export type SignalPayload =
 
 export type SignalMessage = SignalPayload & { senderId: string };
 
+type UnknownRecord = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is UnknownRecord =>
+  typeof value === 'object' && value !== null;
+
+// One check per message type: a new type does not compile without one.
+const PAYLOAD_CHECKS = {
+  join: () => true,
+  leave: () => true,
+  description: ({ description }) =>
+    isRecord(description) && typeof description.type === 'string',
+  candidate: ({ candidate }) => candidate === null || isRecord(candidate),
+  'video-request': ({ maxHeight, source }) =>
+    (maxHeight === null || typeof maxHeight === 'number') &&
+    (source === undefined || source === 'camera' || source === 'screen_share'),
+  'screen-share': ({ streamId, isSharing }) =>
+    typeof streamId === 'string' && typeof isSharing === 'boolean',
+  'device-state': ({ isCameraEnabled, isMicrophoneEnabled }) =>
+    typeof isCameraEnabled === 'boolean' &&
+    typeof isMicrophoneEnabled === 'boolean',
+} satisfies Record<SignalPayload['type'], (message: UnknownRecord) => boolean>;
+
+const isPayloadType = (type: unknown): type is SignalPayload['type'] =>
+  typeof type === 'string' && Object.hasOwn(PAYLOAD_CHECKS, type);
+
+// Anything in the room can send anything (another build, a bug, junk):
+// only messages shaped like ours get through.
+export const isSignalMessage = (value: unknown): value is SignalMessage =>
+  isRecord(value) &&
+  typeof value.senderId === 'string' &&
+  isPayloadType(value.type) &&
+  PAYLOAD_CHECKS[value.type](value);
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+// Dropped messages are logged so a sent report shows why a signal had no
+// effect. Only the type: a description carries the whole SDP.
+const deliverSignal = (
+  value: unknown,
+  onMessage: (message: SignalMessage) => void,
+) => {
+  if (isSignalMessage(value)) return onMessage(value);
+  logDiagnostic('signal dropped', {
+    reason: 'unexpected shape',
+    type: isRecord(value) ? String(value.type) : typeof value,
+  });
+};
+
 export type SignalingCloseReason = 'room-full' | 'disconnected';
 
 export type SignalingChannel = {
@@ -45,8 +101,8 @@ const createLocalSignaling = (roomCode: string): SignalingChannel => {
   return {
     send: (message) => channel.postMessage(message),
     subscribe: (onMessage) => {
-      channel.onmessage = (event: MessageEvent<SignalMessage>) =>
-        onMessage(event.data);
+      channel.onmessage = ({ data }: MessageEvent<unknown>) =>
+        deliverSignal(data, onMessage);
     },
     close: () => channel.close(),
   };
@@ -82,8 +138,12 @@ const createWebSocketSignaling = (
         queuedMessages.push(text);
     },
     subscribe: (onMessage, onClose) => {
-      socket.onmessage = (event: MessageEvent<string>) =>
-        onMessage(JSON.parse(event.data));
+      socket.onmessage = (event: MessageEvent<string>) => {
+        const message = parseJson(event.data);
+        if (message === undefined)
+          logDiagnostic('signal dropped', { reason: 'invalid json' });
+        else deliverSignal(message, onMessage);
+      };
       handleClose = onClose;
       // The server may have rejected us (room full) before we subscribed.
       if (closeReason) onClose(closeReason);
