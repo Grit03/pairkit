@@ -31,6 +31,10 @@ const desktopApi = {
   // Fixed for the OS version, so known up front (no listing needed).
   canShareSystemAudio: canShareSystemAudio(),
   relaunchApp: () => ipcRenderer.send('relaunch-app'),
+  // Environment and the end of the log file, ready to paste in a messenger.
+  copyDiagnostics: (): Promise<void> => ipcRenderer.invoke('copy-diagnostics'),
+  // Shows the log file itself, to attach in full.
+  openLogFolder: () => ipcRenderer.send('open-log-folder'),
 };
 
 contextBridge.exposeInMainWorld('desktop', desktopApi);

@@ -172,6 +172,94 @@ input:focus-visible {
   height: 18px;
 }
 
+/* ---------- Diagnostics menu ---------- */
+
+.diagnostics-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  anchor-name: --diagnostics;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.diagnostics-trigger:hover {
+  color: var(--text);
+}
+.diagnostics-trigger svg {
+  width: 14px;
+  height: 14px;
+}
+.diagnostics-trigger[data-placement='header'] {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.diagnostics-trigger[data-placement='header']:hover {
+  background: var(--surface-3);
+}
+.diagnostics-trigger[data-placement='lobby'] {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.diagnostics-menu {
+  position-anchor: --diagnostics;
+  position-area: bottom span-right;
+  position-try-fallbacks: flip-inline;
+  width: 260px;
+  margin: 8px 0 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-1);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+  app-region: no-drag;
+}
+.diagnostics-menu[data-placement='lobby'] {
+  position-area: top center;
+  margin: 0 0 8px;
+}
+.diagnostics-menu:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.diagnostics-menu p {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.diagnostics-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+.diagnostics-menu button:hover {
+  background: var(--surface-3);
+}
+.diagnostics-menu svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+
 /* ---------- Call stage ---------- */
 
 .call {

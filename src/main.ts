@@ -10,6 +10,7 @@ import {
 } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
+import { setupDiagnosticsMain } from './main/diagnostics';
 import { setupScreenSharingMain } from './main/screenSharing';
 
 // Windows installer shortcut handling (Forge template).
@@ -30,6 +31,9 @@ const isAppUrl = (url: string) =>
   MAIN_WINDOW_VITE_DEV_SERVER_URL
     ? url.startsWith(MAIN_WINDOW_VITE_DEV_SERVER_URL)
     : url.startsWith('file://');
+
+// First, so even a crash during startup lands in the log file.
+setupDiagnosticsMain(isAppUrl);
 
 const createWindow = () => {
   const window = new BrowserWindow({

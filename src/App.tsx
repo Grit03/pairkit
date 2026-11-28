@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import type { DisconnectReason } from './call/core/Room';
 import { CallRoom } from './call/react/components/CallRoom';
 import { VideoCall } from './call/react/prefabs/VideoCall';
+import { DiagnosticsMenu } from './ui/DiagnosticsMenu';
 import { LogoMark } from './ui/LogoMark';
 
 const createRoomCode = () => crypto.randomUUID().slice(0, 6);
@@ -37,6 +38,7 @@ function Lobby({ onJoin }: { onJoin: (roomCode: string) => void }) {
           <ArrowRight aria-hidden />
         </button>
       </form>
+      <DiagnosticsMenu placement="lobby" />
     </main>
   );
 }
