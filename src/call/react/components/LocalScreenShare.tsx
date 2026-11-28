@@ -9,7 +9,12 @@ export function LocalScreenShare() {
 
   return (
     <div className="screen-stage">
-      <VideoTrack stream={screenShareStream} className="screen-video" muted />
+      <VideoTrack
+        stream={screenShareStream}
+        className="screen-video"
+        muted
+        watchLabel="my screen"
+      />
       <span className="tile-label">
         <Monitor aria-hidden />내 화면
       </span>

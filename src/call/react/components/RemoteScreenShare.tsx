@@ -52,6 +52,7 @@ export function RemoteScreenShare() {
         className="screen-video"
         videoRef={videoRef}
         muted
+        watchLabel="their screen"
       />
       <button
         type="button"
