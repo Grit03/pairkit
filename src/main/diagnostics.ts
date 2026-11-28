@@ -136,10 +136,14 @@ export const setupDiagnosticsMain = (isAppUrl: (url: string) => boolean) => {
     );
   });
 
-  void app
-    .whenReady()
-    .then(describeEnvironment)
-    .then((environment) => log.info('[app started]', environment));
+  // The GPU state is only real once the GPU process has started: read at
+  // 'ready' it says software rendering for everything.
+  // https://www.electronjs.org/docs/latest/api/app#event-gpu-info-update
+  app.once('gpu-info-update', () => {
+    void describeEnvironment().then((environment) =>
+      log.info('[app started]', environment),
+    );
+  });
 
   const isTrusted = (event: IpcMainEvent | IpcMainInvokeEvent) =>
     isAppUrl(event.senderFrame?.url ?? '');
