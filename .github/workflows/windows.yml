@@ -1,4 +1,6 @@
-# Builds the Windows installer (Squirrel Setup.exe) and zip.
+# Builds the Windows installer (Squirrel Setup.exe).
+# Only Setup.exe is uploaded: it already contains the full nupkg, and the
+# nupkg/RELEASES pair is only for an update feed, which the app doesn't use yet.
 # Squirrel only builds on Windows (or Linux with mono and wine), so it runs here.
 # https://www.electronforge.io/config/makers/squirrel.windows
 name: Windows build
@@ -25,11 +27,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run make -- --platform win32 --arch x64
+      - run: npm run make -- --platform win32 --arch x64 --targets @electron-forge/maker-squirrel
       - uses: actions/upload-artifact@v4
         with:
           name: pairkit-windows-x64
-          path: |
-            out/make/squirrel.windows/x64/*
-            out/make/zip/win32/x64/*.zip
+          path: out/make/squirrel.windows/x64/*Setup.exe
           if-no-files-found: error
+          # Setup.exe is already compressed; zipping it again only costs time.
+          compression-level: 0
