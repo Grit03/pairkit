@@ -67,15 +67,24 @@ export const preferVideoCodecs = (
   }
 };
 
-export type ScreenShareMode = 'text' | 'motion';
+// What the shared screen mostly shows. The mode itself is set as the
+// track's content hint (which tells the encoder what to protect) and read
+// back from it, so the names are the hint's own.
+// https://www.w3.org/TR/mst-content-hint/
+export const SCREEN_SHARE_MODES = ['text', 'motion'] as const;
+export type ScreenShareMode = (typeof SCREEN_SHARE_MODES)[number];
+
+// Sharing code and documents is the common case.
+export const DEFAULT_SCREEN_SHARE_MODE: ScreenShareMode = 'text';
+
+export const isScreenShareMode = (value: unknown): value is ScreenShareMode =>
+  SCREEN_SHARE_MODES.some((mode) => mode === value);
 
 type ScreenSharePreset = {
   maxWidth: number;
   maxHeight: number;
   maxFramerate: number;
   maxBitrate: number;
-  // https://www.w3.org/TR/mst-content-hint/
-  contentHint: 'text' | 'motion';
   // What the encoder gives up first when the network or CPU can't keep up.
   // https://w3c.github.io/webrtc-pc/#dom-rtcdegradationpreference
   degradationPreference: RTCDegradationPreference;
@@ -94,7 +103,6 @@ export const SCREEN_SHARE_PRESETS: Record<ScreenShareMode, ScreenSharePreset> =
       maxHeight: 1440,
       maxFramerate: 15,
       maxBitrate: 3_500_000,
-      contentHint: 'text',
       degradationPreference: 'maintain-resolution',
     },
     motion: {
@@ -102,13 +110,14 @@ export const SCREEN_SHARE_PRESETS: Record<ScreenShareMode, ScreenSharePreset> =
       maxHeight: 1080,
       maxFramerate: 30,
       maxBitrate: 5_000_000,
-      contentHint: 'motion',
       degradationPreference: 'maintain-framerate',
     },
   };
 
-export const getScreenShareMode = (track: MediaStreamTrack): ScreenShareMode =>
-  track.contentHint === 'motion' ? 'motion' : 'text';
+export const getScreenShareMode = ({
+  contentHint,
+}: MediaStreamTrack): ScreenShareMode =>
+  isScreenShareMode(contentHint) ? contentHint : DEFAULT_SCREEN_SHARE_MODE;
 
 // How much to shrink so the peer gets no more rows than it shows.
 const getDownscale = (

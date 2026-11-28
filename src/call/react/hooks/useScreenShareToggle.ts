@@ -1,7 +1,10 @@
 import { useCallback, useState } from 'react';
 import { useToast } from '../../../ui/toast';
 import { createScreenShareTracks } from '../../core/localTracks';
-import type { ScreenShareMode } from '../../core/mediaQuality';
+import {
+  DEFAULT_SCREEN_SHARE_MODE,
+  type ScreenShareMode,
+} from '../../core/mediaQuality';
 import {
   getScreenShareErrorMessage,
   isPermissionDenied,
@@ -100,7 +103,7 @@ export const useScreenShareToggle = () => {
         return localParticipant.unpublishTrack('screen_share_audio');
       await capture(
         () => window.desktop.chooseSharedScreenSource(true),
-        localParticipant.screenShareMode ?? 'text',
+        localParticipant.screenShareMode ?? DEFAULT_SCREEN_SHARE_MODE,
         true,
       );
     },
