@@ -6,7 +6,9 @@ import {
   systemPreferences,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
+  type WebContentsConsoleMessageEventParams,
 } from 'electron';
+import type { LogLevel } from 'electron-log';
 import log from 'electron-log/main';
 import { open } from 'node:fs/promises';
 
@@ -27,35 +29,53 @@ const REPORT_TAIL_BYTES = 100 * 1024;
 
 const getLogPath = () => log.transports.file.getFile().path;
 
-// The OS permissions that decide whether camera, mic or screen frames exist.
+type MediaAccessType = Parameters<
+  typeof systemPreferences.getMediaAccessStatus
+>[0];
+
+// The OS permissions that decide whether camera, mic or screen frames exist,
+// per platform that has them (Linux has none).
 // https://www.electronjs.org/docs/latest/api/system-preferences#systempreferencesgetmediaaccessstatusmediatype-windows-macos
-const getMediaPermissions = () => {
-  if (process.platform === 'darwin')
-    return {
-      camera: systemPreferences.getMediaAccessStatus('camera'),
-      microphone: systemPreferences.getMediaAccessStatus('microphone'),
-      screen: systemPreferences.getMediaAccessStatus('screen'),
-    };
-  if (process.platform === 'win32')
-    return {
-      camera: systemPreferences.getMediaAccessStatus('camera'),
-      microphone: systemPreferences.getMediaAccessStatus('microphone'),
-    };
-  return {};
+const MEDIA_ACCESS_TYPES: Partial<
+  Record<NodeJS.Platform, readonly MediaAccessType[]>
+> = {
+  darwin: ['camera', 'microphone', 'screen'],
+  win32: ['camera', 'microphone'],
 };
+
+const getMediaPermissions = () =>
+  Object.fromEntries(
+    (MEDIA_ACCESS_TYPES[process.platform] ?? []).map((type) => [
+      type,
+      systemPreferences.getMediaAccessStatus(type),
+    ]),
+  );
+
+// getGPUInfo is typed as unknown: its shape depends on the GPU and driver.
+const hasGpuDevices = (info: unknown): info is { gpuDevice: unknown[] } =>
+  typeof info === 'object' &&
+  info !== null &&
+  'gpuDevice' in info &&
+  Array.isArray(info.gpuDevice);
 
 // Which GPU and driver: hardware video encoders and decoders depend on both.
 // https://www.electronjs.org/docs/latest/api/app#appgetgpuinfoinfotype
-const getGpuDevices = async () => {
-  try {
-    const info = (await app.getGPUInfo('basic')) as {
-      gpuDevice?: unknown[];
-    };
-    return info.gpuDevice ?? [];
-  } catch (error) {
-    return String(error);
-  }
-};
+const getGpuDevices = () =>
+  app.getGPUInfo('basic').then(
+    (info) => (hasGpuDevices(info) ? info.gpuDevice : []),
+    (error: unknown) => `unavailable: ${String(error)}`,
+  );
+
+// The page's console levels, as electron-log names them.
+const LOG_LEVEL_OF_CONSOLE = {
+  error: 'error',
+  warning: 'warn',
+  info: 'info',
+  debug: 'debug',
+} as const satisfies Record<
+  WebContentsConsoleMessageEventParams['level'],
+  LogLevel
+>;
 
 const describeEnvironment = async () => ({
   app: `${app.getName()} ${app.getVersion()}${app.isPackaged ? '' : ' (dev)'}`,
@@ -127,11 +147,10 @@ export const setupDiagnosticsMain = (isAppUrl: (url: string) => boolean) => {
     contents.on(
       'console-message',
       ({ level, message, sourceId, lineNumber }) => {
-        if (level === 'error')
-          return windowLog.error(message, `(${sourceId}:${lineNumber})`);
-        if (level === 'warning') return windowLog.warn(message);
-        if (level === 'debug') return windowLog.debug(message);
-        windowLog.info(message);
+        // Where an error came from; other lines are clear on their own.
+        const location =
+          level === 'error' ? [`(${sourceId}:${lineNumber})`] : [];
+        windowLog[LOG_LEVEL_OF_CONSOLE[level]](message, ...location);
       },
     );
   });
