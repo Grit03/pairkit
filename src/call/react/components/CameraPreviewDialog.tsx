@@ -1,6 +1,5 @@
-import { ChevronDown, LoaderCircle, VideoOff, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { ChevronDown, LoaderCircle, VideoOff } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { listCameras } from '../../core/localTracks';
 import {
   acquireTrack,
@@ -15,6 +14,7 @@ import {
   setMirrorSelfView,
   useMirrorSelfView,
 } from '../hooks/useMirrorSelfView';
+import { ModalDialog } from './ModalDialog';
 import { VideoTrack } from './VideoTrack';
 
 type Preview =
@@ -34,8 +34,6 @@ export function CameraPreviewDialog({
   onConfirm,
   onCancel,
 }: CameraPreviewDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
   const [deviceId, setDeviceId] = useState(loadCameraDeviceId);
   const [attempt, setAttempt] = useState(0);
   const [preview, setPreview] = useState<Preview>({ status: 'loading' });
@@ -43,14 +41,6 @@ export function CameraPreviewDialog({
   const [alwaysPreview, setAlwaysPreview] = useState(loadAlwaysPreviewCamera);
   const isMirrored = useMirrorSelfView();
   const handedOverRef = useRef<MediaStreamTrack | null>(null);
-
-  // showModal: focus moves in, Esc closes, the call behind becomes inert.
-  // https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/showModal
-  // StrictMode runs this twice: open only once.
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
 
   // Opens the chosen camera. Switching cameras closes the previous preview.
   useEffect(() => {
@@ -100,29 +90,8 @@ export function CameraPreviewDialog({
     saveAlwaysPreviewCamera(checked);
   };
 
-  return createPortal(
-    <dialog
-      ref={dialogRef}
-      className="dialog"
-      aria-labelledby={titleId}
-      // Light dismiss: a click on the backdrop (never inside the dialog,
-      // padding included) or Esc closes it, then onClose runs.
-      // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog#closedby
-      closedby="any"
-      onClose={onCancel}
-    >
-      <header className="dialog-header">
-        <h2 id={titleId}>비디오 설정</h2>
-        <button
-          type="button"
-          className="dialog-icon-button"
-          onClick={onCancel}
-          aria-label="닫기"
-        >
-          <X aria-hidden />
-        </button>
-      </header>
-
+  return (
+    <ModalDialog title="비디오 설정" onClose={onCancel}>
       <div
         className="camera-preview-stage"
         data-status={preview.status}
@@ -228,7 +197,6 @@ export function CameraPreviewDialog({
           카메라 켜기
         </button>
       </footer>
-    </dialog>,
-    document.body,
+    </ModalDialog>
   );
 }

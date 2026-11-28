@@ -4,10 +4,8 @@ import {
   RefreshCw,
   ShieldAlert,
   Volume2,
-  X,
 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
 import type { ScreenShareMode } from '../../core/mediaQuality';
 import type { ScreenSource, ScreenSourceList } from '../../../preload';
 import {
@@ -16,6 +14,7 @@ import {
   saveScreenShareMode,
   saveShareSystemAudio,
 } from '../localMedia';
+import { ModalDialog } from './ModalDialog';
 
 type SourceKind = ScreenSource['kind'];
 
@@ -69,8 +68,6 @@ export function ScreenSharePicker({
   onConfirm,
   onCancel,
 }: ScreenSharePickerProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
   const [listing, setListing] = useState<Listing>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [kind, setKind] = useState<SourceKind>('screen');
@@ -78,12 +75,6 @@ export function ScreenSharePicker({
   const [mode, setMode] = useState(loadScreenShareMode);
   const [shareSystemAudio, setShareSystemAudio] =
     useState(loadShareSystemAudio);
-
-  // StrictMode runs this twice: open only once.
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
 
   // One listing per open (or per refresh): thumbnails are a capture of every
   // window, so they are not refreshed on a timer.
@@ -120,40 +111,23 @@ export function ScreenSharePicker({
     onConfirm(sourceId, mode, SYSTEM_AUDIO_SUPPORTED && shareSystemAudio);
   };
 
-  return createPortal(
-    <dialog
-      ref={dialogRef}
-      className="dialog screen-picker"
-      aria-labelledby={titleId}
-      // Light dismiss: a click on the backdrop (never inside the dialog,
-      // padding included) or Esc closes it, then onClose runs.
-      // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog#closedby
-      closedby="any"
+  return (
+    <ModalDialog
+      title="화면 공유"
+      className="screen-picker"
       onClose={onCancel}
+      headerActions={
+        <button
+          type="button"
+          className="dialog-icon-button"
+          onClick={refresh}
+          aria-label="목록 새로고침"
+          disabled={listing.status === 'loading'}
+        >
+          <RefreshCw aria-hidden />
+        </button>
+      }
     >
-      <header className="dialog-header">
-        <h2 id={titleId}>화면 공유</h2>
-        <div className="screen-picker-header-actions">
-          <button
-            type="button"
-            className="dialog-icon-button"
-            onClick={refresh}
-            aria-label="목록 새로고침"
-            disabled={listing.status === 'loading'}
-          >
-            <RefreshCw aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="dialog-icon-button"
-            onClick={onCancel}
-            aria-label="닫기"
-          >
-            <X aria-hidden />
-          </button>
-        </div>
-      </header>
-
       {list?.permission === 'denied' ? (
         <PermissionNotice canRelaunch={list.canRelaunch} onRetry={refresh} />
       ) : (
@@ -282,8 +256,7 @@ export function ScreenSharePicker({
           공유 시작
         </button>
       </footer>
-    </dialog>,
-    document.body,
+    </ModalDialog>
   );
 }
 
