@@ -381,6 +381,16 @@ input:focus-visible {
   height: 14px;
   color: var(--muted);
 }
+/* How long the check stays after copying: its end swaps the copy icon back. */
+.room-code .room-code-copied {
+  animation: room-code-copied 1.5s;
+}
+@keyframes room-code-copied {
+  from,
+  to {
+    color: var(--live);
+  }
+}
 .call-timer {
   color: var(--text);
   app-region: no-drag;
@@ -1048,7 +1058,15 @@ input:focus-visible {
   color: var(--text);
   pointer-events: auto;
   app-region: no-drag;
-  animation: toast-in 0.2s ease-out;
+  /* toast-lifetime is how long it stays: its end dismisses the toast. */
+  animation:
+    toast-in 0.2s ease-out,
+    toast-lifetime 4s linear forwards;
+}
+/* Pointing at it or tabbing into it keeps it up so it can be read. */
+.toast:hover,
+.toast:focus-within {
+  animation-play-state: paused;
 }
 .toast-icon {
   flex-shrink: 0;
@@ -1088,9 +1106,19 @@ input:focus-visible {
     transform: translateY(-6px);
   }
 }
+@keyframes toast-lifetime {
+  0%,
+  95% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* No slide in, but the lifetime stays: it is what dismisses the toast. */
 @media (prefers-reduced-motion: reduce) {
   .toast {
-    animation: none;
+    animation: toast-lifetime 4s linear forwards;
   }
 }
 /* Mini window (360x203): hug the top edge, there is no header to clear. */
