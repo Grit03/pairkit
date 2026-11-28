@@ -3,6 +3,8 @@ import {
   type PublishedTrack,
   type TrackSource,
 } from './LocalParticipant';
+import { startStatsSampler } from './callStats';
+import { logDiagnostic, shortId } from './diagnostics';
 import { applySenderLimits, preferVideoCodecs } from './mediaQuality';
 import type { SignalPayload } from './signaling';
 
@@ -41,6 +43,8 @@ type PeerConnectionOptions = {
   sendSignal: (signal: PeerSignal) => void;
   // streamId: the msid the sender put the track in (see screenStreamId).
   onRemoteTrack: (track: MediaStreamTrack, streamId: string) => void;
+  // Where their track is shown, for the diagnostic log.
+  labelRemoteTrack: (trackId: string) => string;
   onStateChange: (state: RTCPeerConnectionState) => void;
 };
 
@@ -63,6 +67,7 @@ export class PeerConnection {
   // as the track's msid.
   // https://www.w3.org/TR/webrtc/#dom-rtcpeerconnection-addtrack
   readonly #screenStream = new MediaStream();
+  readonly #stopStats: () => void;
 
   constructor({
     localTracks,
@@ -70,6 +75,7 @@ export class PeerConnection {
     isPolite,
     sendSignal,
     onRemoteTrack,
+    labelRemoteTrack,
     onStateChange,
   }: PeerConnectionOptions) {
     this.#isPolite = isPolite;
@@ -83,15 +89,23 @@ export class PeerConnection {
     connection.ontrack = ({ track, streams }) =>
       onRemoteTrack(track, streams[0]?.id ?? '');
     connection.onconnectionstatechange = () => {
+      logDiagnostic('connection', { state: connection.connectionState });
       if (this.isConnected) this.#applyAllSenderLimits();
       onStateChange(connection.connectionState);
     };
 
     // A track turned on mid-call renegotiates; its new sender needs limits too.
     connection.onsignalingstatechange = () => {
+      if (connection.signalingState === 'stable') this.#logTransceivers();
       if (connection.signalingState === 'stable' && this.isConnected)
         this.#applyAllSenderLimits();
     };
+    connection.oniceconnectionstatechange = () =>
+      logDiagnostic('ice', { state: connection.iceConnectionState });
+    this.#stopStats = startStatsSampler(connection, {
+      sourceOfMid: (mid) => this.#sourceOfMid(mid),
+      labelRemoteTrack,
+    });
 
     // Both sides open the same pre-agreed channel, so the connection comes up
     // (and negotiation starts) even while neither camera nor mic is on.
@@ -158,6 +172,7 @@ export class PeerConnection {
   }
 
   close() {
+    this.#stopStats();
     this.#connection.close();
   }
 
@@ -169,6 +184,38 @@ export class PeerConnection {
         ? (this.#outgoingVideoMaxHeights.get(source) ?? null)
         : null;
     void applySenderLimits(sender, isScreenShareSource(source), maxHeight);
+  }
+
+  #sourceOfMid(mid: string) {
+    for (const [source, sender] of this.#senders) {
+      const transceiver = this.#connection
+        .getTransceivers()
+        .find((candidate) => candidate.sender === sender);
+      if (transceiver?.mid === mid) return source;
+    }
+  }
+
+  // After every negotiation: which line carries what in each direction.
+  // A camera that disappears after a screen share starts shows up here as
+  // a line whose direction or contents changed.
+  #logTransceivers() {
+    const lines = this.#connection.getTransceivers().map((transceiver) => {
+      const { sender, receiver } = transceiver;
+      const source = [...this.#senders].find(
+        ([, candidate]) => candidate === sender,
+      )?.[0];
+      return {
+        mid: transceiver.mid,
+        kind: receiver.track.kind,
+        direction: transceiver.currentDirection,
+        sends: source ?? null,
+        sendTrack: sender.track
+          ? `${sender.track.readyState}${sender.track.muted ? ' muted' : ''}`
+          : null,
+        receives: shortId(receiver.track.id),
+      };
+    });
+    logDiagnostic('negotiation', { stable: lines });
   }
 
   #applyAllSenderLimits() {
@@ -195,6 +242,10 @@ export class PeerConnection {
     const isOfferCollision = description.type === 'offer' && !isReadyForOffer;
 
     this.#isIgnoringOffer = !this.#isPolite && isOfferCollision;
+    logDiagnostic('negotiation', {
+      received: description.type,
+      ignored: this.#isIgnoringOffer,
+    });
     if (this.#isIgnoringOffer) return;
 
     this.#isSettingRemoteAnswerPending = description.type === 'answer';

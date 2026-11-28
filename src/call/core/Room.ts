@@ -4,6 +4,7 @@ import {
   LocalParticipant,
   type TrackSource,
 } from './LocalParticipant';
+import { logDiagnostic } from './diagnostics';
 import { getPreferredVideoCodecs } from './mediaQuality';
 import { RemoteParticipant } from './RemoteParticipant';
 import {
@@ -116,6 +117,12 @@ export class Room extends Emitter<RoomEventCallbacks> {
         return []; // the browser's default codec order
       },
     );
+    // Codec order decides what both sides end up encoding with.
+    logDiagnostic('room', {
+      event: 'joining',
+      room: roomCode,
+      codecs: [...new Set(videoCodecs.map(({ mimeType }) => mimeType))],
+    });
     const wasDisconnectedMeanwhile = this.#state === 'disconnected';
     if (wasDisconnectedMeanwhile) return;
 
@@ -138,6 +145,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
 
   #disconnect(reason: DisconnectReason) {
     if (this.#disconnectReason === 'client-initiated') return;
+    logDiagnostic('room', { event: 'left', reason });
     this.#send({ type: 'leave' });
     this.#signaling?.close();
     this.#signaling = null;
@@ -183,6 +191,10 @@ export class Room extends Emitter<RoomEventCallbacks> {
         this.emit(RoomEvent.MediaConnectionStateChanged, state, participant),
     });
     this.#remoteParticipant = participant;
+    logDiagnostic('room', {
+      event: 'peer joined',
+      polite: this.localParticipant.identity > identity,
+    });
     this.#sendDeviceState();
     this.emit(RoomEvent.ParticipantConnected, participant);
   }
@@ -190,6 +202,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
   #removeRemoteParticipant() {
     const participant = this.#remoteParticipant;
     if (!participant) return;
+    logDiagnostic('room', { event: 'peer left' });
     participant.close();
     this.#remoteParticipant = null;
     this.emit(RoomEvent.ParticipantDisconnected, participant);
