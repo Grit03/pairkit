@@ -381,6 +381,16 @@ input:focus-visible {
   height: 14px;
   color: var(--muted);
 }
+/* How long the check stays after copying: its end swaps the copy icon back. */
+.room-code .room-code-copied {
+  animation: room-code-copied 1.5s;
+}
+@keyframes room-code-copied {
+  from,
+  to {
+    color: var(--live);
+  }
+}
 .call-timer {
   color: var(--text);
   app-region: no-drag;

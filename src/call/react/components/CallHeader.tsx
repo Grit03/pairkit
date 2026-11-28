@@ -7,8 +7,6 @@ import { useScreenShareToggle } from '../hooks/useScreenShareToggle';
 import { useRoomContext } from '../RoomContext';
 import { ScreenShareSettingsMenu } from './ScreenShareSettingsMenu';
 
-const COPIED_FEEDBACK_MS = 1500;
-
 const formatDuration = (totalSeconds: number) => {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -23,12 +21,6 @@ function RoomCodeBadge() {
   const room = useRoomContext();
   const [isCopied, setIsCopied] = useState(false);
   const showToast = useToast();
-
-  useEffect(() => {
-    if (!isCopied) return;
-    const timer = setTimeout(() => setIsCopied(false), COPIED_FEEDBACK_MS);
-    return () => clearTimeout(timer);
-  }, [isCopied]);
 
   const copyRoomCode = async () => {
     try {
@@ -50,7 +42,16 @@ function RoomCodeBadge() {
       aria-label={`방 코드 ${room.name} 복사`}
     >
       <span className="room-code-value">{room.name}</span>
-      {isCopied ? <Check aria-hidden /> : <Copy aria-hidden />}
+      {isCopied ? (
+        // Shown for as long as its CSS animation runs.
+        <Check
+          className="room-code-copied"
+          aria-hidden
+          onAnimationEnd={() => setIsCopied(false)}
+        />
+      ) : (
+        <Copy aria-hidden />
+      )}
     </button>
   );
 }
