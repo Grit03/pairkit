@@ -1,5 +1,6 @@
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { DiagnosticsMenu } from '../../../ui/DiagnosticsMenu';
 import { useToast } from '../../../ui/toast';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
 import { useScreenShareToggle } from '../hooks/useScreenShareToggle';
@@ -107,6 +108,7 @@ export function CallHeader() {
     <header className="call-header">
       <div className="call-header-start">
         <RoomCodeBadge />
+        <DiagnosticsMenu placement="header" />
       </div>
       <span className="call-header-title">PairKit</span>
       <div className="call-header-end">
