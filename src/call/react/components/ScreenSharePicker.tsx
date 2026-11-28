@@ -49,6 +49,11 @@ const SKELETON_COUNT = 3;
 // Windows and macOS 14.2+ (see shared/systemAudioSupport.ts).
 const SYSTEM_AUDIO_SUPPORTED = window.desktop.canShareSystemAudio;
 
+// The tapped source while it is on the tab being looked at, else that tab's
+// first one: a refresh or a tab switch never leaves the selection hidden.
+const getSelectedId = (sources: ScreenSource[], chosenId: string | null) =>
+  sources.find(({ id }) => id === chosenId)?.id ?? sources[0]?.id ?? null;
+
 type ScreenSharePickerProps = {
   onConfirm: (
     sourceId: string,
@@ -69,7 +74,7 @@ export function ScreenSharePicker({
   const [listing, setListing] = useState<Listing>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [kind, setKind] = useState<SourceKind>('screen');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [chosenId, setChosenId] = useState<string | null>(null);
   const [mode, setMode] = useState(loadScreenShareMode);
   const [shareSystemAudio, setShareSystemAudio] =
     useState(loadShareSystemAudio);
@@ -86,16 +91,7 @@ export function ScreenSharePicker({
     const controller = new AbortController();
     window.desktop.getScreenSources().then(
       (list) => {
-        if (controller.signal.aborted) return;
-        setListing({ status: 'ready', list });
-        if (list.permission === 'denied') return;
-        // Keep the choice if it is still there, else preselect the main screen.
-        setSelectedId((current) =>
-          list.sources.some(({ id }) => id === current)
-            ? current
-            : (list.sources.find((source) => source.kind === 'screen')?.id ??
-              null),
-        );
+        if (!controller.signal.aborted) setListing({ status: 'ready', list });
       },
       (error: unknown) => {
         console.error(error);
@@ -108,8 +104,7 @@ export function ScreenSharePicker({
   const list = listing.status === 'ready' ? listing.list : null;
   const sources = list?.permission === 'granted' ? list.sources : [];
   const visibleSources = sources.filter((source) => source.kind === kind);
-  const canShare =
-    selectedId !== null && sources.some(({ id }) => id === selectedId);
+  const selectedId = getSelectedId(visibleSources, chosenId);
 
   // Loading is set here, in the event, not in the effect it triggers.
   // https://react.dev/learn/you-might-not-need-an-effect#sending-a-post-request
@@ -170,14 +165,7 @@ export function ScreenSharePicker({
                 type="button"
                 role="tab"
                 aria-selected={kind === tab.kind}
-                onClick={() => {
-                  setKind(tab.kind);
-                  // The selection always stays on the tab being looked at.
-                  setSelectedId(
-                    sources.find((source) => source.kind === tab.kind)?.id ??
-                      null,
-                  );
-                }}
+                onClick={() => setKind(tab.kind)}
               >
                 {tab.kind === 'screen' ? (
                   <Monitor aria-hidden />
@@ -229,7 +217,7 @@ export function ScreenSharePicker({
                 type="button"
                 className="screen-picker-source"
                 aria-pressed={source.id === selectedId}
-                onClick={() => setSelectedId(source.id)}
+                onClick={() => setChosenId(source.id)}
                 onDoubleClick={() => share(source.id)}
               >
                 <span className="screen-picker-thumbnail">
@@ -289,7 +277,7 @@ export function ScreenSharePicker({
           type="button"
           className="dialog-primary"
           onClick={() => share()}
-          disabled={!canShare}
+          disabled={selectedId === null}
         >
           공유 시작
         </button>
