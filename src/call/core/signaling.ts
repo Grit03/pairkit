@@ -40,36 +40,52 @@ const SDP_TYPES = {
   rollback: true,
 } satisfies Record<RTCSdpType, true>;
 
-// One check per message type: a new type does not compile without one.
-const PAYLOAD_CHECKS = {
-  join: () => true,
-  leave: () => true,
-  description: ({ description }) =>
-    isRecord(description) &&
-    typeof description.type === 'string' &&
-    Object.hasOwn(SDP_TYPES, description.type) &&
-    (description.sdp === undefined || typeof description.sdp === 'string'),
-  candidate: ({ candidate }) => candidate === null || isRecord(candidate),
-  'video-request': ({ maxHeight, source }) =>
-    (maxHeight === null || typeof maxHeight === 'number') &&
-    (source === undefined || source === 'camera' || source === 'screen_share'),
-  'screen-share': ({ streamId, isSharing }) =>
-    typeof streamId === 'string' && typeof isSharing === 'boolean',
-  'device-state': ({ isCameraEnabled, isMicrophoneEnabled }) =>
-    typeof isCameraEnabled === 'boolean' &&
-    typeof isMicrophoneEnabled === 'boolean',
-} satisfies Record<SignalPayload['type'], (message: UnknownRecord) => boolean>;
+const isSessionDescription = (value: unknown) =>
+  isRecord(value) &&
+  typeof value.type === 'string' &&
+  Object.hasOwn(SDP_TYPES, value.type) &&
+  (value.sdp === undefined || typeof value.sdp === 'string');
 
-const isPayloadType = (type: unknown): type is SignalPayload['type'] =>
-  typeof type === 'string' && Object.hasOwn(PAYLOAD_CHECKS, type);
+// Fields per message type. An unknown type is not ours.
+const hasPayloadFields = (message: UnknownRecord) => {
+  switch (message.type) {
+    case 'join':
+    case 'leave':
+      return true;
+    case 'description':
+      return isSessionDescription(message.description);
+    case 'candidate':
+      return message.candidate === null || isRecord(message.candidate);
+    case 'video-request': {
+      const { maxHeight, source } = message;
+      return (
+        (maxHeight === null || typeof maxHeight === 'number') &&
+        (source === undefined ||
+          source === 'camera' ||
+          source === 'screen_share')
+      );
+    }
+    case 'screen-share':
+      return (
+        typeof message.streamId === 'string' &&
+        typeof message.isSharing === 'boolean'
+      );
+    case 'device-state':
+      return (
+        typeof message.isCameraEnabled === 'boolean' &&
+        typeof message.isMicrophoneEnabled === 'boolean'
+      );
+    default:
+      return false;
+  }
+};
 
 // Anything in the room can send anything (another build, a bug, junk):
 // only messages shaped like ours get through.
 const isSignalMessage = (value: unknown): value is SignalMessage =>
   isRecord(value) &&
   typeof value.senderId === 'string' &&
-  isPayloadType(value.type) &&
-  PAYLOAD_CHECKS[value.type](value);
+  hasPayloadFields(value);
 
 const parseJson = (text: string): unknown => {
   try {
