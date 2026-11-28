@@ -1,65 +1,42 @@
 import { useCallback, useState } from 'react';
-
-// The tiles of a call with a shared screen, in the order they are shown.
-export type TileId =
-  | 'their-screen'
-  | 'my-screen'
-  | 'their-camera'
-  | 'my-camera';
-
-type FocusLayoutOptions = {
-  hasTheirScreen: boolean;
-  hasMyScreen: boolean;
-  isMini: boolean;
-};
+import {
+  getFocusedTile,
+  getTiles,
+  type SharingState,
+  type TilePin,
+} from '../callLayout';
 
 // Tiles: each screen is a tile next to the people, and the clicked tile
 // takes the stage. Or every tile at the same size ('grid').
-// When they start sharing, their screen goes on the stage by itself: in a
-// pair call the screen is what you are there to look at.
-// Your own screen never does: with the whole screen shared, the call
-// window would show itself inside itself, smaller every frame.
-export const useFocusLayout = ({
-  hasTheirScreen,
-  hasMyScreen,
-  isMini,
-}: FocusLayoutOptions) => {
-  // null: no choice made, the default tile is on the stage.
-  const [pinned, setPinned] = useState<TileId | 'grid' | null>(null);
+// When they start sharing, their screen goes on the stage by itself.
+export const useFocusLayout = (sharing: SharingState) => {
+  const { hasTheirScreen } = sharing;
+  const [pin, setPin] = useState<TilePin>(null);
   const [hadTheirScreen, setHadTheirScreen] = useState(hasTheirScreen);
 
   // Adjust state during render instead of in an effect.
   // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
   if (hasTheirScreen !== hadTheirScreen) {
     setHadTheirScreen(hasTheirScreen);
-    if (hasTheirScreen) setPinned(null);
+    if (hasTheirScreen) setPin(null);
   }
 
-  const tiles: TileId[] = [
-    ...(hasTheirScreen ? (['their-screen'] as const) : []),
-    ...(hasMyScreen ? (['my-screen'] as const) : []),
-    'their-camera',
-    'my-camera',
-  ];
+  const tiles = getTiles(sharing);
   // A pinned screen that stopped is forgotten, so sharing again does not
   // put your own screen back on the stage.
-  if (pinned !== null && pinned !== 'grid' && !tiles.includes(pinned)) {
-    setPinned(null);
-  }
-  const defaultTile: TileId = hasTheirScreen ? 'their-screen' : 'their-camera';
-  // The mini window has room for one video only: the default one.
-  const isGrid = pinned === 'grid' && !isMini;
-  const pinnedTile = tiles.find((tile) => tile === pinned);
-  const focused = isGrid
-    ? null
-    : isMini
-      ? defaultTile
-      : (pinnedTile ?? defaultTile);
+  if (pin !== null && pin !== 'grid' && !tiles.includes(pin)) setPin(null);
+  const focused = getFocusedTile(sharing, tiles, pin);
 
   const toggleGrid = useCallback(
-    () => setPinned((current) => (current === 'grid' ? null : 'grid')),
+    () => setPin((current) => (current === 'grid' ? null : 'grid')),
     [],
   );
 
-  return { tiles, focused, isGrid, focus: setPinned, toggleGrid };
+  return {
+    tiles,
+    focused,
+    isGrid: focused === null,
+    focus: setPin,
+    toggleGrid,
+  };
 };

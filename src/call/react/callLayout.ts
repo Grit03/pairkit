@@ -1,0 +1,58 @@
+import type { ViewMode } from './hooks/useViewMode';
+
+// How the call screen is laid out, as pure rules. The hooks keep the user's
+// choices; these functions turn them into what is shown.
+
+// The tiles of a call with a shared screen, in the order they are shown.
+export type TileId =
+  | 'their-screen'
+  | 'my-screen'
+  | 'their-camera'
+  | 'my-camera';
+
+// A tile the user put on the stage, every tile at the same size ('grid'),
+// or null for no choice (the default tile is on the stage).
+export type TilePin = TileId | 'grid' | null;
+
+export type SharingState = {
+  hasTheirScreen: boolean;
+  hasMyScreen: boolean;
+  isMini: boolean;
+};
+
+// Any shared screen switches to tiles. The mini window is too small for
+// tiles: it shows their screen if they share, else just them.
+export const getCallLayout = (
+  { hasTheirScreen, hasMyScreen, isMini }: SharingState,
+  viewMode: ViewMode,
+): ViewMode | 'screen' => {
+  if (hasTheirScreen || (hasMyScreen && !isMini)) return 'screen';
+  if (isMini) return 'spotlight';
+  return viewMode;
+};
+
+export const getTiles = ({
+  hasTheirScreen,
+  hasMyScreen,
+}: SharingState): TileId[] => [
+  ...(hasTheirScreen ? (['their-screen'] as const) : []),
+  ...(hasMyScreen ? (['my-screen'] as const) : []),
+  'their-camera',
+  'my-camera',
+];
+
+// The tile on the stage, or null when every tile is the same size.
+// Their screen is the default: in a pair call it is what you are there to
+// look at. Your own screen never is: with the whole screen shared, the call
+// window would show itself inside itself, smaller every frame.
+export const getFocusedTile = (
+  { hasTheirScreen, isMini }: SharingState,
+  tiles: TileId[],
+  pin: TilePin,
+): TileId | null => {
+  const defaultTile = hasTheirScreen ? 'their-screen' : 'their-camera';
+  // The mini window has room for one video only: the default one.
+  if (isMini) return defaultTile;
+  if (pin === 'grid') return null;
+  return tiles.find((tile) => tile === pin) ?? defaultTile;
+};
