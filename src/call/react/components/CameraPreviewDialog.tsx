@@ -1,6 +1,5 @@
-import { ChevronDown, LoaderCircle, VideoOff, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { ChevronDown, LoaderCircle, VideoOff } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { listCameras } from '../../core/localTracks';
 import {
   acquireTrack,
@@ -15,6 +14,7 @@ import {
   setMirrorSelfView,
   useMirrorSelfView,
 } from '../hooks/useMirrorSelfView';
+import { ModalDialog } from './ModalDialog';
 import { VideoTrack } from './VideoTrack';
 
 type Preview =
@@ -34,8 +34,6 @@ export function CameraPreviewDialog({
   onConfirm,
   onCancel,
 }: CameraPreviewDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
   const [deviceId, setDeviceId] = useState(loadCameraDeviceId);
   const [attempt, setAttempt] = useState(0);
   const [preview, setPreview] = useState<Preview>({ status: 'loading' });
@@ -44,38 +42,45 @@ export function CameraPreviewDialog({
   const isMirrored = useMirrorSelfView();
   const handedOverRef = useRef<MediaStreamTrack | null>(null);
 
-  // showModal: focus moves in, Esc closes, the call behind becomes inert.
-  // https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/showModal
-  // StrictMode runs this twice: open only once.
+  // Opens the chosen camera. Switching cameras (or closing) stops the
+  // previous preview, once it has opened, unless it was handed over.
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
-
-  // Opens the chosen camera. Switching cameras closes the previous preview.
-  useEffect(() => {
-    let isCurrent = true;
-    let openedTrack: MediaStreamTrack | null = null;
-    setPreview({ status: 'loading' });
-    acquireTrack('camera', deviceId).then(
+    const controller = new AbortController();
+    const opening = acquireTrack('camera', deviceId);
+    opening.then(
       async (track) => {
-        if (!isCurrent) return track.stop();
-        openedTrack = track;
+        if (controller.signal.aborted) return;
         setPreview({ status: 'ready', track });
         // Camera names are only readable once one is open.
         const found = await listCameras();
-        if (isCurrent) setCameras(found);
+        if (!controller.signal.aborted) setCameras(found);
       },
       (error: unknown) => {
-        if (isCurrent) setPreview({ status: 'error', error });
+        if (!controller.signal.aborted) setPreview({ status: 'error', error });
       },
     );
     return () => {
-      isCurrent = false;
-      if (openedTrack && openedTrack !== handedOverRef.current)
-        openedTrack.stop();
+      controller.abort();
+      opening.then(
+        (track) => {
+          if (track !== handedOverRef.current) track.stop();
+        },
+        () => {},
+      );
     };
   }, [deviceId, attempt]);
+
+  // Loading is set here, in the event, not in the effect it triggers.
+  // https://react.dev/learn/you-might-not-need-an-effect#sending-a-post-request
+  const changeCamera = (nextDeviceId: string) => {
+    setPreview({ status: 'loading' });
+    setDeviceId(nextDeviceId);
+  };
+
+  const retry = () => {
+    setPreview({ status: 'loading' });
+    setAttempt((count) => count + 1);
+  };
 
   const previewStream = useMemo(
     () =>
@@ -100,29 +105,8 @@ export function CameraPreviewDialog({
     saveAlwaysPreviewCamera(checked);
   };
 
-  return createPortal(
-    <dialog
-      ref={dialogRef}
-      className="dialog"
-      aria-labelledby={titleId}
-      // Light dismiss: a click on the backdrop (never inside the dialog,
-      // padding included) or Esc closes it, then onClose runs.
-      // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog#closedby
-      closedby="any"
-      onClose={onCancel}
-    >
-      <header className="dialog-header">
-        <h2 id={titleId}>비디오 설정</h2>
-        <button
-          type="button"
-          className="dialog-icon-button"
-          onClick={onCancel}
-          aria-label="닫기"
-        >
-          <X aria-hidden />
-        </button>
-      </header>
-
+  return (
+    <ModalDialog title="비디오 설정" onClose={onCancel}>
       <div
         className="camera-preview-stage"
         data-status={preview.status}
@@ -154,10 +138,7 @@ export function CameraPreviewDialog({
                   권한 설정 열기
                 </button>
               ) : null}
-              <button
-                type="button"
-                onClick={() => setAttempt((count) => count + 1)}
-              >
+              <button type="button" onClick={retry}>
                 다시 시도
               </button>
             </div>
@@ -170,7 +151,7 @@ export function CameraPreviewDialog({
         <span className="camera-preview-select">
           <select
             value={activeDeviceId}
-            onChange={(event) => setDeviceId(event.target.value)}
+            onChange={(event) => changeCamera(event.target.value)}
             disabled={cameras.length === 0}
           >
             {cameras.length === 0 ? (
@@ -228,7 +209,6 @@ export function CameraPreviewDialog({
           카메라 켜기
         </button>
       </footer>
-    </dialog>,
-    document.body,
+    </ModalDialog>
   );
 }
