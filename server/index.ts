@@ -11,6 +11,27 @@ const ROOM_CODE_PATTERN = /^[\w-]{1,32}$/;
 export const CLOSE_CODE_INVALID_ROOM = 4000;
 export const CLOSE_CODE_ROOM_FULL = 4001;
 
+// Only what the relay needs: who sent it and that it has a type. The rest
+// is passed on as it is; the peers check the shape themselves.
+type RelayedMessage = { type: string; senderId: string };
+
+const parseMessage = (text: string): RelayedMessage | null => {
+  const message = parseJson(text);
+  if (typeof message !== 'object' || message === null) return null;
+  if (!('type' in message) || !('senderId' in message)) return null;
+  const { type, senderId } = message;
+  if (typeof type !== 'string' || typeof senderId !== 'string') return null;
+  return { type, senderId };
+};
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
 export const startSignalingServer = (port: number) => {
   // maxPayload: SDP is a few KB, so anything near 64 KB is not ours.
   // https://github.com/websockets/ws/blob/master/doc/ws.md#new-websocketserveroptions-callback
@@ -43,17 +64,10 @@ export const startSignalingServer = (port: number) => {
     socket.on('message', (data, isBinary) => {
       if (isBinary) return;
       const text = data.toString();
-      let message: unknown;
-      try {
-        message = JSON.parse(text);
-      } catch {
-        return;
-      }
-      if (typeof message !== 'object' || message === null) return;
-      const { type, senderId: claimedId } = message as Record<string, unknown>;
-      if (typeof type !== 'string' || typeof claimedId !== 'string') return;
-      senderId ??= claimedId;
-      if (claimedId !== senderId) return;
+      const message = parseMessage(text);
+      if (!message) return;
+      senderId ??= message.senderId;
+      if (message.senderId !== senderId) return;
 
       for (const peer of room) {
         if (peer !== socket && peer.readyState === WebSocket.OPEN)
