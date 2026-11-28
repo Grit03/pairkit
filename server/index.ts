@@ -38,8 +38,6 @@ export const startSignalingServer = (port: number) => {
   const server = new WebSocketServer({ port, maxPayload: 64 * 1024 });
   const rooms = new Map<string, Set<WebSocket>>();
   const aliveSockets = new WeakSet<WebSocket>();
-  // The first senderId a socket uses becomes its identity; others are ignored.
-  const senderIds = new WeakMap<WebSocket, string>();
 
   server.on('connection', (socket, request) => {
     socket.on('error', console.error);
@@ -60,14 +58,16 @@ export const startSignalingServer = (port: number) => {
     aliveSockets.add(socket);
     socket.on('pong', () => aliveSockets.add(socket));
 
+    // First senderId a socket uses becomes its identity; others are ignored.
+    let senderId: string | null = null;
+
     socket.on('message', (data, isBinary) => {
       if (isBinary) return;
       const text = data.toString();
       const message = parseMessage(text);
       if (!message) return;
-      const senderId = senderIds.get(socket) ?? message.senderId;
+      senderId ??= message.senderId;
       if (message.senderId !== senderId) return;
-      senderIds.set(socket, senderId);
 
       for (const peer of room) {
         if (peer !== socket && peer.readyState === WebSocket.OPEN)
@@ -80,7 +80,6 @@ export const startSignalingServer = (port: number) => {
     socket.on('close', () => {
       room.delete(socket);
       if (room.size === 0) rooms.delete(roomCode);
-      const senderId = senderIds.get(socket);
       if (!senderId) return;
       const leaveMessage = JSON.stringify({ type: 'leave', senderId });
       for (const peer of room)
