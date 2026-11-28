@@ -1,0 +1,66 @@
+import type { ScreenShareMode } from '../core/mediaQuality';
+
+// Choices remembered across calls, one key each. Storage can be unavailable
+// (blocked or cleared): then the defaults apply, and a choice still holds
+// for the current call.
+
+const readSetting = (key: string) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const writeSetting = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Not remembered this time; the setting still applies to this call.
+  }
+};
+
+const CAMERA_DEVICE_KEY = 'pairkit:camera-device-id';
+
+export const loadCameraDeviceId = () =>
+  readSetting(CAMERA_DEVICE_KEY) ?? undefined;
+
+export const saveCameraDeviceId = (deviceId: string | undefined) => {
+  if (deviceId) writeSetting(CAMERA_DEVICE_KEY, deviceId);
+};
+
+const ALWAYS_PREVIEW_KEY = 'pairkit:always-preview-camera';
+
+// On by default: the preview is the point of the camera button.
+export const loadAlwaysPreviewCamera = () =>
+  readSetting(ALWAYS_PREVIEW_KEY) !== 'false';
+
+export const saveAlwaysPreviewCamera = (alwaysPreview: boolean) =>
+  writeSetting(ALWAYS_PREVIEW_KEY, String(alwaysPreview));
+
+const SCREEN_SHARE_MODE_KEY = 'pairkit:screen-share-mode';
+
+// Text first by default: sharing code and documents is the common case.
+export const loadScreenShareMode = (): ScreenShareMode =>
+  readSetting(SCREEN_SHARE_MODE_KEY) === 'motion' ? 'motion' : 'text';
+
+export const saveScreenShareMode = (mode: ScreenShareMode) =>
+  writeSetting(SCREEN_SHARE_MODE_KEY, mode);
+
+const SHARE_SYSTEM_AUDIO_KEY = 'pairkit:share-system-audio';
+
+// Off by default: sound is shared only when the user asks for it once.
+export const loadShareSystemAudio = () =>
+  readSetting(SHARE_SYSTEM_AUDIO_KEY) === 'true';
+
+export const saveShareSystemAudio = (shareSystemAudio: boolean) =>
+  writeSetting(SHARE_SYSTEM_AUDIO_KEY, String(shareSystemAudio));
+
+const MIRROR_SELF_VIEW_KEY = 'pairkit:mirror-self-view';
+
+// On by default: seeing yourself like in a mirror feels natural.
+export const loadMirrorSelfView = () =>
+  readSetting(MIRROR_SELF_VIEW_KEY) !== 'false';
+
+export const saveMirrorSelfView = (mirrored: boolean) =>
+  writeSetting(MIRROR_SELF_VIEW_KEY, String(mirrored));

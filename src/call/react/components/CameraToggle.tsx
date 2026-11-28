@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocalParticipant } from '../hooks/useLocalParticipant';
-import { loadAlwaysPreviewCamera } from '../localMedia';
+import { loadAlwaysPreviewCamera } from '../settings';
 import { CameraPreviewDialog } from './CameraPreviewDialog';
 import { TrackToggle } from './TrackToggle';
 

@@ -5,11 +5,13 @@ import {
   acquireTrack,
   getMediaErrorMessage,
   isPermissionDenied,
+} from '../localMedia';
+import {
   loadAlwaysPreviewCamera,
   loadCameraDeviceId,
   saveAlwaysPreviewCamera,
   saveCameraDeviceId,
-} from '../localMedia';
+} from '../settings';
 import {
   setMirrorSelfView,
   useMirrorSelfView,

@@ -13,7 +13,7 @@ import {
   loadShareSystemAudio,
   saveScreenShareMode,
   saveShareSystemAudio,
-} from '../localMedia';
+} from '../settings';
 import { ModalDialog } from './ModalDialog';
 
 type SourceKind = ScreenSource['kind'];
