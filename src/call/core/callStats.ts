@@ -7,7 +7,36 @@ import { logDiagnostic, shortId } from './diagnostics';
 // https://www.w3.org/TR/webrtc-stats/
 const STATS_INTERVAL_MS = 5_000;
 
-type Report = Record<string, unknown> & { id: string; type: string };
+// The reports this file reads, told apart by `type`. Chromium fills in a
+// few fields TypeScript's DOM types leave out (marked below).
+type OutboundRtpStats = RTCOutboundRtpStreamStats & {
+  type: 'outbound-rtp';
+  encoderImplementation?: string; // Chromium
+  powerEfficientEncoder?: boolean; // Chromium
+};
+type InboundRtpStats = RTCInboundRtpStreamStats & {
+  type: 'inbound-rtp';
+  powerEfficientDecoder?: boolean; // Chromium
+};
+type TransportStats = RTCTransportStats & { type: 'transport' };
+type CandidatePairStats = RTCIceCandidatePairStats & {
+  type: 'candidate-pair';
+};
+type CandidateStats = RTCStats & {
+  type: 'local-candidate' | 'remote-candidate';
+  candidateType?: RTCIceCandidateType;
+  protocol?: string;
+  relayProtocol?: string;
+  networkType?: string;
+};
+type CodecStats = RTCStats & { type: 'codec'; mimeType: string };
+type KnownStats =
+  | OutboundRtpStats
+  | InboundRtpStats
+  | TransportStats
+  | CandidatePairStats
+  | CandidateStats
+  | CodecStats;
 
 export type StatsLabels = {
   // Which of our sources a sending line carries (camera, screen_share, ...).
@@ -16,112 +45,133 @@ export type StatsLabels = {
   labelRemoteTrack: (trackId: string) => string;
 };
 
+const isType =
+  <T extends KnownStats['type']>(type: T) =>
+  (entry: KnownStats): entry is Extract<KnownStats, { type: T }> =>
+    entry.type === type;
+
+// A counter's change since the previous report (its total on the first).
+const changeOf = <T>(
+  current: T,
+  previous: T | undefined,
+  read: (entry: T) => number | undefined,
+) => (read(current) ?? 0) - (previous ? (read(previous) ?? 0) : 0);
+
 const toKbps = (bytes: number) => Math.round((bytes * 8) / STATS_INTERVAL_MS);
 
+const sizeOf = ({
+  frameWidth,
+  frameHeight,
+}: OutboundRtpStats | InboundRtpStats) =>
+  frameWidth ? `${frameWidth}x${frameHeight}` : '-';
+
+// One summary from two consecutive reports. Pure: the caller keeps the
+// previous report.
+export const summarizeStats = (
+  stats: RTCStatsReport,
+  previous: RTCStatsReport | null,
+  labels: StatsLabels,
+) => {
+  // getStats() is typed as a map of any: these are the shapes read below.
+  const entries: KnownStats[] = [...stats.values()];
+  const find = <T extends KnownStats>(id: string | undefined): T | undefined =>
+    id ? stats.get(id) : undefined;
+  const before = <T extends KnownStats>(entry: T): T | undefined =>
+    previous?.get(entry.id);
+  const codecOf = (entry: OutboundRtpStats | InboundRtpStats) =>
+    find<CodecStats>(entry.codecId)?.mimeType.replace(/^\w+\//, '') ?? '-';
+
+  const outgoing = entries.filter(isType('outbound-rtp')).map((entry) => {
+    const change = (read: (e: OutboundRtpStats) => number | undefined) =>
+      changeOf(entry, before(entry), read);
+    const line = {
+      source: labels.sourceOfMid(entry.mid ?? '') ?? `mid ${entry.mid}`,
+      codec: codecOf(entry),
+      kbps: toKbps(change((e) => e.bytesSent)),
+    };
+    if (entry.kind !== 'video') return line;
+    return {
+      ...line,
+      encoder: entry.encoderImplementation,
+      hardware: entry.powerEfficientEncoder,
+      encoded: change((e) => e.framesEncoded),
+      size: sizeOf(entry),
+      fps: entry.framesPerSecond ?? 0,
+      limit: entry.qualityLimitationReason,
+      active: entry.active,
+    };
+  });
+
+  const incoming = entries.filter(isType('inbound-rtp')).map((entry) => {
+    const change = (read: (e: InboundRtpStats) => number | undefined) =>
+      changeOf(entry, before(entry), read);
+    const line = {
+      shownAs: labels.labelRemoteTrack(entry.trackIdentifier),
+      track: shortId(entry.trackIdentifier),
+      mid: entry.mid,
+      codec: codecOf(entry),
+      kbps: toKbps(change((e) => e.bytesReceived)),
+      packets: change((e) => e.packetsReceived),
+      lost: change((e) => e.packetsLost),
+    };
+    if (entry.kind !== 'video') return line;
+    return {
+      ...line,
+      decoder: entry.decoderImplementation,
+      hardware: entry.powerEfficientDecoder,
+      decoded: change((e) => e.framesDecoded),
+      dropped: change((e) => e.framesDropped),
+      keyframes: change((e) => e.keyFramesDecoded),
+      freezes: change((e) => e.freezeCount),
+      size: sizeOf(entry),
+    };
+  });
+
+  return { path: describePath(entries, find), outgoing, incoming };
+};
+
+// The address pair in use. Only the kind of address is logged (host: same
+// network, srflx: through NAT, relay: via TURN), never the address itself.
+const describePath = (
+  entries: KnownStats[],
+  find: <T extends KnownStats>(id: string | undefined) => T | undefined,
+) => {
+  const transport = entries.find(isType('transport'));
+  const pair = find<CandidatePairStats>(transport?.selectedCandidatePairId);
+  if (!pair) return null;
+  const local = find<CandidateStats>(pair.localCandidateId);
+  const remote = find<CandidateStats>(pair.remoteCandidateId);
+  return {
+    local: local?.candidateType,
+    remote: remote?.candidateType,
+    protocol: local?.protocol,
+    relay: local?.relayProtocol,
+    network: local?.networkType,
+    rttMs: Math.round((pair.currentRoundTripTime ?? 0) * 1000),
+    sendKbps: Math.round((pair.availableOutgoingBitrate ?? 0) / 1000),
+  };
+};
+
+// Logs a summary every STATS_INTERVAL_MS, each one compared with the report
+// before it, until the returned function is called (or the connection is
+// closed, when getStats() starts to fail).
 export const startStatsSampler = (
   connection: RTCPeerConnection,
   labels: StatsLabels,
 ) => {
-  let previous = new Map<string, Record<string, number>>();
-
-  const sample = async () => {
-    if (connection.connectionState === 'new') return;
-    const stats = await connection.getStats();
-    const next = new Map<string, Record<string, number>>();
-    const report = (id: unknown) =>
-      typeof id === 'string'
-        ? (stats.get(id) as Report | undefined)
-        : undefined;
-    // The change of a counter since the last sample (the value itself on
-    // the first one).
-    const delta = (current: Report, key: string) => {
-      const value = Number(current[key] ?? 0);
-      next.set(current.id, { ...next.get(current.id), [key]: value });
-      return value - (previous.get(current.id)?.[key] ?? 0);
-    };
-    const codecOf = (current: Report) =>
-      String(report(current.codecId)?.mimeType ?? '-').replace(/^\w+\//, '');
-    const sizeOf = (current: Report) =>
-      current.frameWidth ? `${current.frameWidth}x${current.frameHeight}` : '-';
-
-    const outgoing: unknown[] = [];
-    const incoming: unknown[] = [];
-    let path: unknown = null;
-    for (const current of stats.values() as Iterable<Report>) {
-      const mid = String(current.mid ?? '');
-      if (current.type === 'outbound-rtp') {
-        const base = {
-          source: labels.sourceOfMid(mid) ?? `mid ${mid}`,
-          codec: codecOf(current),
-          kbps: toKbps(delta(current, 'bytesSent')),
-        };
-        if (current.kind === 'audio') outgoing.push(base);
-        else
-          outgoing.push({
-            ...base,
-            encoder: current.encoderImplementation,
-            hardware: current.powerEfficientEncoder,
-            encoded: delta(current, 'framesEncoded'),
-            size: sizeOf(current),
-            fps: current.framesPerSecond ?? 0,
-            limit: current.qualityLimitationReason,
-            active: current.active,
-          });
-      } else if (current.type === 'inbound-rtp') {
-        const base = {
-          shownAs: labels.labelRemoteTrack(String(current.trackIdentifier)),
-          track: shortId(String(current.trackIdentifier)),
-          mid,
-          codec: codecOf(current),
-          kbps: toKbps(delta(current, 'bytesReceived')),
-          packets: delta(current, 'packetsReceived'),
-          lost: delta(current, 'packetsLost'),
-        };
-        if (current.kind === 'audio') incoming.push(base);
-        else
-          incoming.push({
-            ...base,
-            decoder: current.decoderImplementation,
-            hardware: current.powerEfficientDecoder,
-            decoded: delta(current, 'framesDecoded'),
-            dropped: delta(current, 'framesDropped'),
-            keyframes: delta(current, 'keyFramesDecoded'),
-            freezes: delta(current, 'freezeCount'),
-            size: sizeOf(current),
-          });
-      } else if (current.type === 'transport') {
-        // The address pair in use. Only the kind of address is logged
-        // (host: same network, srflx: through NAT, relay: via TURN), never
-        // the address itself.
-        const pair = report(current.selectedCandidatePairId);
-        if (!pair) continue;
-        const local = report(pair.localCandidateId);
-        const remote = report(pair.remoteCandidateId);
-        path = {
-          local: local?.candidateType,
-          remote: remote?.candidateType,
-          protocol: local?.protocol,
-          relay: local?.relayProtocol,
-          network: local?.networkType,
-          rttMs: Math.round(Number(pair.currentRoundTripTime ?? 0) * 1000),
-          sendKbps: Math.round(
-            Number(pair.availableOutgoingBitrate ?? 0) / 1000,
-          ),
-        };
-      }
-    }
-    previous = next;
-    logDiagnostic('call stats', {
-      state: connection.connectionState,
-      path,
-      outgoing,
-      incoming,
-    });
-  };
-
-  const timer = setInterval(
-    () => void sample().catch(console.error),
-    STATS_INTERVAL_MS,
-  );
-  return () => clearInterval(timer);
+  const controller = new AbortController();
+  const sampleAfter = (previous: RTCStatsReport | null) =>
+    setTimeout(async () => {
+      const stats = await connection.getStats().catch(() => null);
+      if (!stats || controller.signal.aborted) return;
+      // Nothing to report before the first negotiation.
+      if (connection.connectionState !== 'new')
+        logDiagnostic('call stats', {
+          state: connection.connectionState,
+          ...summarizeStats(stats, previous, labels),
+        });
+      sampleAfter(stats);
+    }, STATS_INTERVAL_MS);
+  sampleAfter(null);
+  return () => controller.abort();
 };
