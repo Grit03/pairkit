@@ -15,7 +15,12 @@ export function LocalVideo() {
       data-camera-off={!isCameraEnabled}
       data-mirrored={isMirrored}
     >
-      <VideoTrack stream={stream} className="self-view-video" muted />
+      <VideoTrack
+        stream={stream}
+        className="self-view-video"
+        muted
+        watchLabel="my camera"
+      />
       {isCameraEnabled ? null : (
         <div className="camera-placeholder">
           <VideoOff aria-hidden />

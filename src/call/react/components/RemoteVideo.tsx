@@ -10,6 +10,11 @@ export function RemoteVideo() {
   useAdaptiveStream(videoRef, remoteParticipant, 'camera');
 
   return (
-    <VideoTrack stream={stream} className="remote-video" videoRef={videoRef} />
+    <VideoTrack
+      stream={stream}
+      className="remote-video"
+      videoRef={videoRef}
+      watchLabel="their camera"
+    />
   );
 }

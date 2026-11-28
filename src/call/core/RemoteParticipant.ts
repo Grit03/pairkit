@@ -1,4 +1,5 @@
 import type { PublishedTrack, TrackSource } from './LocalParticipant';
+import { logDiagnostic, shortId } from './diagnostics';
 import { PeerConnection, type VideoSource } from './PeerConnection';
 import type { SignalPayload } from './signaling';
 
@@ -59,12 +60,18 @@ export class RemoteParticipant {
       isPolite,
       sendSignal,
       onRemoteTrack: (track, streamId) => {
+        logDiagnostic('remote track', {
+          kind: track.kind,
+          track: shortId(track.id),
+          stream: shortId(streamId),
+        });
         this.#receivedTracks = [
           ...this.#receivedTracks.filter((current) => current.track !== track),
           { track, streamId },
         ];
         this.#updateStreams();
       },
+      labelRemoteTrack: (trackId) => this.#labelTrack(trackId),
       onStateChange: (state) => {
         this.#connectionState = state;
         // A fresh connection has not heard our size requests yet.
@@ -139,6 +146,8 @@ export class RemoteParticipant {
   }
 
   handleSignal(payload: SignalPayload) {
+    if (payload.type !== 'description' && payload.type !== 'candidate')
+      logDiagnostic('signal received', payload);
     switch (payload.type) {
       case 'description':
       case 'candidate':
@@ -181,7 +190,24 @@ export class RemoteParticipant {
     );
     if (isDeviceChanged) this.#stream = toStream(deviceTracks);
     if (isScreenChanged) this.#screenShareStream = toStream(screenTracks);
-    if (isDeviceChanged || isScreenChanged) this.#onTracksChanged();
+    if (isDeviceChanged || isScreenChanged) {
+      // How their tracks were sorted: a camera taken for the screen (or the
+      // other way round) shows up here.
+      logDiagnostic('remote shown', {
+        camera: deviceTracks.map(describeTrack),
+        screen: screenTracks.map(describeTrack),
+        screenStream: this.#screenStreamId && shortId(this.#screenStreamId),
+      });
+      this.#onTracksChanged();
+    }
+  }
+
+  #labelTrack(trackId: string) {
+    const isIn = (stream: MediaStream | null) =>
+      stream?.getTracks().some((track) => track.id === trackId);
+    if (isIn(this.#stream)) return 'camera/mic';
+    if (isIn(this.#screenShareStream)) return 'screen';
+    return 'not shown';
   }
 
   #sendScreenShareState() {
@@ -212,6 +238,9 @@ const hasSameTracks = (
     current.every((track) => tracks.includes(track))
   );
 };
+
+const describeTrack = ({ kind, id }: MediaStreamTrack) =>
+  `${kind} ${shortId(id)}`;
 
 const toStream = (tracks: MediaStreamTrack[]) =>
   tracks.length ? new MediaStream(tracks) : null;

@@ -1,3 +1,4 @@
+import { logDiagnostic, shortId } from './diagnostics';
 import { applyScreenShareMode, type ScreenShareTracks } from './localTracks';
 import { getScreenShareMode, type ScreenShareMode } from './mediaQuality';
 
@@ -96,6 +97,7 @@ export class LocalParticipant {
     if (previous !== track) previous?.stop();
     track.enabled = true;
     this.#tracks.set(source, track);
+    logTrackLifecycle(source, track);
     if (isScreenShareSource(source)) {
       // The OS "Stop sharing" control, or the shared window closing, ends the
       // capture without going through our button.
@@ -134,6 +136,7 @@ export class LocalParticipant {
   unpublishTrack(source: TrackSource, expected?: MediaStreamTrack) {
     const track = this.#tracks.get(source);
     if (!track || (expected && track !== expected)) return;
+    logDiagnostic('local track', { source, event: 'unpublished' });
     track.stop();
     this.#tracks.delete(source);
     this.#updateStreams();
@@ -170,3 +173,24 @@ export class LocalParticipant {
       : null;
   }
 }
+
+const TRACK_LIFECYCLE_EVENTS = ['mute', 'unmute', 'ended'] as const;
+
+// What the capture itself does: 'mute' means the track is alive but the OS
+// delivers no frames (a minimized window being shared, a camera taken by
+// another app), 'ended' that the capture is over.
+// https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack#events
+const logTrackLifecycle = (source: TrackSource, track: MediaStreamTrack) => {
+  const { width, height, frameRate } = track.getSettings();
+  logDiagnostic('local track', {
+    source,
+    event: 'published',
+    track: shortId(track.id),
+    settings: track.kind === 'video' ? { width, height, frameRate } : undefined,
+    contentHint: track.contentHint || undefined,
+  });
+  for (const event of TRACK_LIFECYCLE_EVENTS)
+    track.addEventListener(event, () =>
+      logDiagnostic('local track', { source, event }),
+    );
+};
