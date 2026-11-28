@@ -46,10 +46,13 @@ export const SCREEN_SHARE_MODES: {
 // nothing below them moves when the thumbnails arrive.
 const SKELETON_COUNT = 3;
 
-// Whether the OS can share the computer's sound only arrives with the list.
-// Remembered for the next open, and assumed while loading (true on Windows
-// and recent macOS), so the sound row does not pop in after the thumbnails.
-let lastKnownCanShareSystemAudio = true;
+// Windows and macOS 14.2+ (see shared/systemAudioSupport.ts).
+const SYSTEM_AUDIO_SUPPORTED = window.desktop.canShareSystemAudio;
+
+// The tapped source while it is on the tab being looked at, else that tab's
+// first one: a refresh or a tab switch never leaves the selection hidden.
+const getSelectedId = (sources: ScreenSource[], chosenId: string | null) =>
+  sources.find(({ id }) => id === chosenId)?.id ?? sources[0]?.id ?? null;
 
 type ScreenSharePickerProps = {
   onConfirm: (
@@ -71,7 +74,7 @@ export function ScreenSharePicker({
   const [listing, setListing] = useState<Listing>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [kind, setKind] = useState<SourceKind>('screen');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [chosenId, setChosenId] = useState<string | null>(null);
   const [mode, setMode] = useState(loadScreenShareMode);
   const [shareSystemAudio, setShareSystemAudio] =
     useState(loadShareSystemAudio);
@@ -85,43 +88,23 @@ export function ScreenSharePicker({
   // One listing per open (or per refresh): thumbnails are a capture of every
   // window, so they are not refreshed on a timer.
   useEffect(() => {
-    let isCurrent = true;
+    const controller = new AbortController();
     window.desktop.getScreenSources().then(
       (list) => {
-        if (!isCurrent) return;
-        lastKnownCanShareSystemAudio = list.canShareSystemAudio;
-        setListing({ status: 'ready', list });
-        // Keep the choice if it is still there, else preselect the main screen.
-        setSelectedId((current) =>
-          list.sources.some(({ id }) => id === current)
-            ? current
-            : (list.sources.find((source) => source.kind === 'screen')?.id ??
-              null),
-        );
+        if (!controller.signal.aborted) setListing({ status: 'ready', list });
       },
       (error: unknown) => {
         console.error(error);
-        if (isCurrent) setListing({ status: 'error' });
+        if (!controller.signal.aborted) setListing({ status: 'error' });
       },
     );
-    return () => {
-      isCurrent = false;
-    };
+    return () => controller.abort();
   }, [attempt]);
 
-  const sources = listing.status === 'ready' ? listing.list.sources : [];
+  const list = listing.status === 'ready' ? listing.list : null;
+  const sources = list?.permission === 'granted' ? list.sources : [];
   const visibleSources = sources.filter((source) => source.kind === kind);
-  const isPermissionDenied =
-    listing.status === 'ready' && listing.list.permission === 'denied';
-  const canShare =
-    selectedId !== null && sources.some(({ id }) => id === selectedId);
-  // Windows and macOS 14.2+ (see canShareSystemAudio in main/screenSharing.ts).
-  const canShareSystemAudio =
-    listing.status === 'ready' && listing.list.canShareSystemAudio;
-  const showsSystemAudio =
-    listing.status === 'ready'
-      ? listing.list.canShareSystemAudio
-      : lastKnownCanShareSystemAudio;
+  const selectedId = getSelectedId(visibleSources, chosenId);
 
   // Loading is set here, in the event, not in the effect it triggers.
   // https://react.dev/learn/you-might-not-need-an-effect#sending-a-post-request
@@ -133,8 +116,8 @@ export function ScreenSharePicker({
   const share = (sourceId = selectedId) => {
     if (!sourceId) return;
     saveScreenShareMode(mode);
-    if (canShareSystemAudio) saveShareSystemAudio(shareSystemAudio);
-    onConfirm(sourceId, mode, canShareSystemAudio && shareSystemAudio);
+    if (SYSTEM_AUDIO_SUPPORTED) saveShareSystemAudio(shareSystemAudio);
+    onConfirm(sourceId, mode, SYSTEM_AUDIO_SUPPORTED && shareSystemAudio);
   };
 
   return createPortal(
@@ -171,11 +154,8 @@ export function ScreenSharePicker({
         </div>
       </header>
 
-      {isPermissionDenied && listing.status === 'ready' ? (
-        <PermissionNotice
-          canRelaunch={listing.list.canRelaunch}
-          onRetry={refresh}
-        />
+      {list?.permission === 'denied' ? (
+        <PermissionNotice canRelaunch={list.canRelaunch} onRetry={refresh} />
       ) : (
         <>
           <div className="screen-picker-tabs" role="tablist">
@@ -185,14 +165,7 @@ export function ScreenSharePicker({
                 type="button"
                 role="tab"
                 aria-selected={kind === tab.kind}
-                onClick={() => {
-                  setKind(tab.kind);
-                  // The selection always stays on the tab being looked at.
-                  setSelectedId(
-                    sources.find((source) => source.kind === tab.kind)?.id ??
-                      null,
-                  );
-                }}
+                onClick={() => setKind(tab.kind)}
               >
                 {tab.kind === 'screen' ? (
                   <Monitor aria-hidden />
@@ -244,7 +217,7 @@ export function ScreenSharePicker({
                 type="button"
                 className="screen-picker-source"
                 aria-pressed={source.id === selectedId}
-                onClick={() => setSelectedId(source.id)}
+                onClick={() => setChosenId(source.id)}
                 onDoubleClick={() => share(source.id)}
               >
                 <span className="screen-picker-thumbnail">
@@ -278,7 +251,7 @@ export function ScreenSharePicker({
             ))}
           </fieldset>
 
-          {showsSystemAudio ? (
+          {SYSTEM_AUDIO_SUPPORTED ? (
             <label className="screen-picker-audio">
               <Volume2 aria-hidden />
               <span>
@@ -289,7 +262,6 @@ export function ScreenSharePicker({
                 type="checkbox"
                 role="switch"
                 checked={shareSystemAudio}
-                disabled={!canShareSystemAudio}
                 onChange={(event) => setShareSystemAudio(event.target.checked)}
               />
             </label>
@@ -305,7 +277,7 @@ export function ScreenSharePicker({
           type="button"
           className="dialog-primary"
           onClick={() => share()}
-          disabled={!canShare || isPermissionDenied}
+          disabled={selectedId === null}
         >
           공유 시작
         </button>

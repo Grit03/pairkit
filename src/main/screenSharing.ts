@@ -24,14 +24,13 @@ export type ScreenSource = {
   thumbnail: string | null; // a JPEG data URL
 };
 
-export type ScreenSourceList = {
-  permission: 'granted' | 'denied';
+// Denied (macOS screen recording is off) lists nothing: the picker can only
+// explain how to turn it on. Whether the computer's sound can be shared is
+// fixed for the OS, so the preload exposes it instead of every listing.
+export type ScreenSourceList =
+  | { permission: 'granted'; sources: ScreenSource[] }
   // Only a packaged app can restart itself (dev runs under Forge).
-  canRelaunch: boolean;
-  // Whether the computer's sound can be shared along with the screen.
-  canShareSystemAudio: boolean;
-  sources: ScreenSource[];
-};
+  | { permission: 'denied'; canRelaunch: boolean };
 
 type ChosenSource = { source: Video; withSystemAudio: boolean };
 
@@ -90,13 +89,9 @@ const listScreenSources = async (
     contentsId,
     shareable.map(({ id, name }) => ({ id, name })),
   );
-  const permission = getScreenPermission();
-  return {
-    permission,
-    canRelaunch: app.isPackaged,
-    canShareSystemAudio: canShareSystemAudio(),
-    sources: permission === 'granted' ? shareable.map(toScreenSource) : [],
-  };
+  if (getScreenPermission() === 'denied')
+    return { permission: 'denied', canRelaunch: app.isPackaged };
+  return { permission: 'granted', sources: shareable.map(toScreenSource) };
 };
 
 // Call once the app is ready. `isAppUrl` decides which pages may share.
