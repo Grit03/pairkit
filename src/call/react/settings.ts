@@ -3,7 +3,7 @@ import {
   isScreenShareMode,
   type ScreenShareMode,
 } from '../core/mediaQuality';
-import type { ViewMode } from './hooks/useViewMode';
+import { isViewMode, type ViewMode } from './callLayout';
 
 // Choices remembered across calls, one key each. Storage can be unavailable
 // (blocked or cleared): then the defaults apply, and a choice still holds
@@ -74,8 +74,10 @@ export const saveMirrorSelfView = (mirrored: boolean) =>
 const VIEW_MODE_KEY = 'pairkit:view-mode';
 
 // Spotlight by default: the other person fills the screen.
-export const loadViewMode = (): ViewMode =>
-  readSetting(VIEW_MODE_KEY) === 'split' ? 'split' : 'spotlight';
+export const loadViewMode = (): ViewMode => {
+  const saved = readSetting(VIEW_MODE_KEY);
+  return isViewMode(saved) ? saved : 'spotlight';
+};
 
 export const saveViewMode = (mode: ViewMode) =>
   writeSetting(VIEW_MODE_KEY, mode);

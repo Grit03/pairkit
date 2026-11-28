@@ -1,7 +1,13 @@
-import type { ViewMode } from './hooks/useViewMode';
-
 // How the call screen is laid out, as pure rules. The hooks keep the user's
 // choices; these functions turn them into what is shown.
+
+// 'spotlight': the other person fills the screen, you float in a corner.
+// 'split': both of you side by side at the same size.
+export const VIEW_MODES = ['spotlight', 'split'] as const;
+export type ViewMode = (typeof VIEW_MODES)[number];
+
+export const isViewMode = (value: unknown): value is ViewMode =>
+  VIEW_MODES.some((mode) => mode === value);
 
 // The tiles of a call with a shared screen, in the order they are shown.
 export type TileId =
