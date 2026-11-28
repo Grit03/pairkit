@@ -178,23 +178,21 @@ export class Room extends Emitter<RoomEventCallbacks> {
   }
 
   #addRemoteParticipant(identity: string, videoCodecs: RTCRtpCodec[]) {
+    // Any deterministic tie-break works: both sides compute opposite results.
+    const isPolite = this.localParticipant.identity > identity;
     const participant: RemoteParticipant = new RemoteParticipant({
       identity,
       localTracks: this.localParticipant.tracks,
       isLocalScreenSharing: this.localParticipant.isScreenShareEnabled,
       videoCodecs,
-      // Any deterministic tie-break works: both sides compute opposite results.
-      isPolite: this.localParticipant.identity > identity,
+      isPolite,
       sendSignal: (payload) => this.#send(payload),
       onTracksChanged: () => this.emit(RoomEvent.TrackSubscribed, participant),
       onConnectionStateChanged: (state) =>
         this.emit(RoomEvent.MediaConnectionStateChanged, state, participant),
     });
     this.#remoteParticipant = participant;
-    logDiagnostic('room', {
-      event: 'peer joined',
-      polite: this.localParticipant.identity > identity,
-    });
+    logDiagnostic('room', { event: 'peer joined', polite: isPolite });
     this.#sendDeviceState();
     this.emit(RoomEvent.ParticipantConnected, participant);
   }

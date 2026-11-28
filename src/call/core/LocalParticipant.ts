@@ -174,6 +174,8 @@ export class LocalParticipant {
   }
 }
 
+const TRACK_LIFECYCLE_EVENTS = ['mute', 'unmute', 'ended'] as const;
+
 // What the capture itself does: 'mute' means the track is alive but the OS
 // delivers no frames (a minimized window being shared, a camera taken by
 // another app), 'ended' that the capture is over.
@@ -187,7 +189,7 @@ const logTrackLifecycle = (source: TrackSource, track: MediaStreamTrack) => {
     settings: track.kind === 'video' ? { width, height, frameRate } : undefined,
     contentHint: track.contentHint || undefined,
   });
-  for (const event of ['mute', 'unmute', 'ended'])
+  for (const event of TRACK_LIFECYCLE_EVENTS)
     track.addEventListener(event, () =>
       logDiagnostic('local track', { source, event }),
     );

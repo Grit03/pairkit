@@ -194,8 +194,8 @@ export class RemoteParticipant {
       // How their tracks were sorted: a camera taken for the screen (or the
       // other way round) shows up here.
       logDiagnostic('remote shown', {
-        camera: deviceTracks.map(({ kind, id }) => `${kind} ${shortId(id)}`),
-        screen: screenTracks.map(({ kind, id }) => `${kind} ${shortId(id)}`),
+        camera: deviceTracks.map(describeTrack),
+        screen: screenTracks.map(describeTrack),
         screenStream: this.#screenStreamId && shortId(this.#screenStreamId),
       });
       this.#onTracksChanged();
@@ -238,6 +238,9 @@ const hasSameTracks = (
     current.every((track) => tracks.includes(track))
   );
 };
+
+const describeTrack = ({ kind, id }: MediaStreamTrack) =>
+  `${kind} ${shortId(id)}`;
 
 const toStream = (tracks: MediaStreamTrack[]) =>
   tracks.length ? new MediaStream(tracks) : null;

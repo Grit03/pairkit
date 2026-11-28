@@ -186,13 +186,18 @@ export class PeerConnection {
     void applySenderLimits(sender, isScreenShareSource(source), maxHeight);
   }
 
+  // #senders is the one record of which source each sender carries.
+  #sourceOfSender(sender: RTCRtpSender) {
+    return [...this.#senders].find(
+      ([, candidate]) => candidate === sender,
+    )?.[0];
+  }
+
   #sourceOfMid(mid: string) {
-    for (const [source, sender] of this.#senders) {
-      const transceiver = this.#connection
-        .getTransceivers()
-        .find((candidate) => candidate.sender === sender);
-      if (transceiver?.mid === mid) return source;
-    }
+    const transceiver = this.#connection
+      .getTransceivers()
+      .find((candidate) => candidate.mid === mid);
+    return transceiver && this.#sourceOfSender(transceiver.sender);
   }
 
   // After every negotiation: which line carries what in each direction.
@@ -201,14 +206,11 @@ export class PeerConnection {
   #logTransceivers() {
     const lines = this.#connection.getTransceivers().map((transceiver) => {
       const { sender, receiver } = transceiver;
-      const source = [...this.#senders].find(
-        ([, candidate]) => candidate === sender,
-      )?.[0];
       return {
         mid: transceiver.mid,
         kind: receiver.track.kind,
         direction: transceiver.currentDirection,
-        sends: source ?? null,
+        sends: this.#sourceOfSender(sender) ?? null,
         sendTrack: sender.track
           ? `${sender.track.readyState}${sender.track.muted ? ' muted' : ''}`
           : null,
