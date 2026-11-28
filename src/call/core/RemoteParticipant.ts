@@ -253,23 +253,30 @@ const sortReceivedTracks = (
   sharingStreamId: string | null,
   knownScreenStreamId: string | null,
 ) => {
+  const deviceTracks = received.filter(
+    ({ streamId }) => streamId !== knownScreenStreamId,
+  );
+  // A paused screen line is neither the camera nor the shared screen.
+  const screenTracks = received.filter(
+    ({ streamId }) =>
+      streamId === knownScreenStreamId && streamId === sharingStreamId,
+  );
   // Camera and mic may arrive at different times (each is turned on
   // separately): the latest track of each kind wins.
-  const latestDeviceTrackByKind = new Map<string, MediaStreamTrack>();
-  let screenTrack: MediaStreamTrack | undefined;
-  let screenAudioTrack: MediaStreamTrack | undefined;
-  for (const { track, streamId } of received) {
-    if (streamId !== knownScreenStreamId)
-      latestDeviceTrackByKind.set(track.kind, track);
-    else if (streamId !== sharingStreamId) continue;
-    else if (track.kind === 'video') screenTrack = track;
-    else screenAudioTrack = track;
-  }
+  const latestByKind = new Map(
+    deviceTracks.map(({ track }) => [track.kind, track]),
+  );
+  const screenVideo = screenTracks.findLast(
+    ({ track }) => track.kind === 'video',
+  );
+  const screenAudio = screenTracks.findLast(
+    ({ track }) => track.kind === 'audio',
+  );
   return {
-    deviceTracks: [...latestDeviceTrackByKind.values()],
-    screenTrack,
+    deviceTracks: [...latestByKind.values()],
+    screenTrack: screenVideo?.track,
     // An idle sound line (they share without sound) only carries silence,
     // so it is harmless to play along with the picture.
-    screenAudioTracks: screenAudioTrack ? [screenAudioTrack] : [],
+    screenAudioTracks: screenAudio ? [screenAudio.track] : [],
   };
 };
