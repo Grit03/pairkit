@@ -4,6 +4,7 @@ import {
   RefreshCw,
   ShieldAlert,
   Volume2,
+  type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ScreenShareMode } from '../../core/mediaQuality';
@@ -14,6 +15,7 @@ import {
   saveScreenShareMode,
   saveShareSystemAudio,
 } from '../settings';
+import { SCREEN_SHARE_OPTIONS } from '../screenShareOptions';
 import { ModalDialog } from './ModalDialog';
 
 type SourceKind = ScreenSource['kind'];
@@ -23,23 +25,14 @@ type Listing =
   | { status: 'ready'; list: ScreenSourceList }
   | { status: 'error' };
 
-const KIND_TABS: { kind: SourceKind; label: string }[] = [
-  { kind: 'screen', label: '전체 화면' },
-  { kind: 'window', label: '창' },
-];
-
-export const SCREEN_SHARE_MODES: {
-  mode: ScreenShareMode;
-  title: string;
-  detail: string;
-}[] = [
-  { mode: 'text', title: '선명하게', detail: '문서·코드 · 최대 1440p 15fps' },
-  {
-    mode: 'motion',
-    title: '부드럽게',
-    detail: '영상·애니메이션 · 1080p 30fps',
-  },
-];
+const KIND_TABS = [
+  { kind: 'screen', label: '전체 화면', icon: Monitor },
+  { kind: 'window', label: '창', icon: AppWindow },
+] satisfies {
+  kind: SourceKind;
+  label: string;
+  icon: LucideIcon;
+}[];
 
 // Placeholder cards while the list loads: the same size as real ones, so
 // nothing below them moves when the thumbnails arrive.
@@ -141,11 +134,7 @@ export function ScreenSharePicker({
                 aria-selected={kind === tab.kind}
                 onClick={() => setKind(tab.kind)}
               >
-                {tab.kind === 'screen' ? (
-                  <Monitor aria-hidden />
-                ) : (
-                  <AppWindow aria-hidden />
-                )}
+                <tab.icon aria-hidden />
                 {tab.label}
               </button>
             ))}
@@ -208,7 +197,7 @@ export function ScreenSharePicker({
 
           <fieldset className="screen-picker-modes">
             <legend>화질</legend>
-            {SCREEN_SHARE_MODES.map((option) => (
+            {SCREEN_SHARE_OPTIONS.map((option) => (
               <label key={option.mode} className="screen-picker-mode">
                 <input
                   type="radio"

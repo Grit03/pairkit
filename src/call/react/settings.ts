@@ -1,4 +1,8 @@
-import type { ScreenShareMode } from '../core/mediaQuality';
+import {
+  DEFAULT_SCREEN_SHARE_MODE,
+  isScreenShareMode,
+  type ScreenShareMode,
+} from '../core/mediaQuality';
 import type { ViewMode } from './hooks/useViewMode';
 
 // Choices remembered across calls, one key each. Storage can be unavailable
@@ -41,9 +45,10 @@ export const saveAlwaysPreviewCamera = (alwaysPreview: boolean) =>
 
 const SCREEN_SHARE_MODE_KEY = 'pairkit:screen-share-mode';
 
-// Text first by default: sharing code and documents is the common case.
-export const loadScreenShareMode = (): ScreenShareMode =>
-  readSetting(SCREEN_SHARE_MODE_KEY) === 'motion' ? 'motion' : 'text';
+export const loadScreenShareMode = (): ScreenShareMode => {
+  const saved = readSetting(SCREEN_SHARE_MODE_KEY);
+  return isScreenShareMode(saved) ? saved : DEFAULT_SCREEN_SHARE_MODE;
+};
 
 export const saveScreenShareMode = (mode: ScreenShareMode) =>
   writeSetting(SCREEN_SHARE_MODE_KEY, mode);

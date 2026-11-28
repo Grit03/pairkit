@@ -20,10 +20,22 @@ type StatusView = {
   tone: 'progress' | 'idle' | 'error';
 };
 
-const DISCONNECT_VIEWS: Record<
-  Exclude<DisconnectReason, 'client-initiated'>,
-  StatusView
-> = {
+const CONNECTING_VIEW = {
+  icon: LoaderCircle,
+  title: '연결 중',
+  tone: 'progress',
+} satisfies StatusView;
+
+const WAITING_VIEW = {
+  icon: UserRound,
+  title: '상대를 기다리는 중',
+  description: '위의 방 코드를 복사해 상대에게 보내 주세요.',
+  tone: 'idle',
+} satisfies StatusView;
+
+// Leaving on purpose shows nothing: the app goes back to the lobby.
+const DISCONNECT_VIEWS = {
+  'client-initiated': null,
   'room-full': {
     icon: UsersRound,
     title: '이미 두 명이 통화 중인 방이에요',
@@ -36,13 +48,13 @@ const DISCONNECT_VIEWS: Record<
     description: '네트워크 상태를 확인한 뒤 다시 들어와 주세요.',
     tone: 'error',
   },
-};
+} satisfies Record<DisconnectReason, StatusView | null>;
 
-const MEDIA_CONNECTION_VIEWS: Partial<
-  Record<RTCPeerConnectionState, StatusView>
-> = {
-  new: { icon: LoaderCircle, title: '연결 중', tone: 'progress' },
-  connecting: { icon: LoaderCircle, title: '연결 중', tone: 'progress' },
+// Connected shows the call itself; closed only happens on the way out.
+const MEDIA_CONNECTION_VIEWS = {
+  new: CONNECTING_VIEW,
+  connecting: CONNECTING_VIEW,
+  connected: null,
   disconnected: {
     icon: WifiOff,
     title: '연결이 불안정해요',
@@ -55,7 +67,8 @@ const MEDIA_CONNECTION_VIEWS: Partial<
     description: '통화를 종료하고 다시 들어와 주세요.',
     tone: 'error',
   },
-};
+  closed: null,
+} satisfies Record<RTCPeerConnectionState, StatusView | null>;
 
 type CallSnapshot = {
   roomState: ConnectionState;
@@ -70,23 +83,12 @@ const getStatusView = ({
   hasRemoteParticipant,
   mediaConnectionState,
 }: CallSnapshot): StatusView | null => {
-  if (roomState === 'connecting')
-    return { icon: LoaderCircle, title: '연결 중', tone: 'progress' };
-  if (roomState === 'disconnected') {
-    return disconnectReason && disconnectReason !== 'client-initiated'
-      ? DISCONNECT_VIEWS[disconnectReason]
-      : null;
-  }
-  if (!hasRemoteParticipant) {
-    return {
-      icon: UserRound,
-      title: '상대를 기다리는 중',
-      description: '위의 방 코드를 복사해 상대에게 보내 주세요.',
-      tone: 'idle',
-    };
-  }
+  if (roomState === 'connecting') return CONNECTING_VIEW;
+  if (roomState === 'disconnected')
+    return disconnectReason ? DISCONNECT_VIEWS[disconnectReason] : null;
+  if (!hasRemoteParticipant) return WAITING_VIEW;
   return mediaConnectionState
-    ? (MEDIA_CONNECTION_VIEWS[mediaConnectionState] ?? null)
+    ? MEDIA_CONNECTION_VIEWS[mediaConnectionState]
     : null;
 };
 

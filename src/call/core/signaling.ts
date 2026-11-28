@@ -1,3 +1,9 @@
+// Whether our camera and mic are on, as the other person should show it.
+export type DeviceState = {
+  isCameraEnabled: boolean;
+  isMicrophoneEnabled: boolean;
+};
+
 export type SignalPayload =
   | { type: 'join' }
   | { type: 'leave' }
@@ -15,11 +21,7 @@ export type SignalPayload =
   | { type: 'screen-share'; streamId: string; isSharing: boolean }
   // Camera off and mute only disable the track (it keeps sending black
   // frames and silence), so the receiver cannot tell from the media.
-  | {
-      type: 'device-state';
-      isCameraEnabled: boolean;
-      isMicrophoneEnabled: boolean;
-    };
+  | ({ type: 'device-state' } & DeviceState);
 
 export type SignalMessage = SignalPayload & { senderId: string };
 
