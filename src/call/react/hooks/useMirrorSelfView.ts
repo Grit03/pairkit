@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { loadMirrorSelfView, saveMirrorSelfView } from '../localMedia';
+import { loadMirrorSelfView, saveMirrorSelfView } from '../settings';
 
 // Whether your own video is shown mirrored. Display only: the other person
 // always gets the camera as it is, so text you hold up reads correctly to them.

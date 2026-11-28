@@ -5,10 +5,9 @@ import type { ScreenShareMode } from '../../core/mediaQuality';
 import {
   getScreenShareErrorMessage,
   isPermissionDenied,
-  saveScreenShareMode,
-  saveShareSystemAudio,
   SYSTEM_AUDIO_DENIED_MESSAGE,
 } from '../localMedia';
+import { saveScreenShareMode, saveShareSystemAudio } from '../settings';
 import { useLocalParticipant } from './useLocalParticipant';
 
 // Screen share counterpart of useTrackToggle. Starting needs a source from
