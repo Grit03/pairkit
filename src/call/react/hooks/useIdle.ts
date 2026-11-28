@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
+import { debounce } from '../debounce';
 
 // True once the pointer has rested on `ref` for `timeoutMs`, false again on
 // the next move. Used to hide the call controls while you watch.
@@ -12,17 +13,17 @@ export const useIdle = (
     const element = ref.current;
     if (!element) return;
 
-    let timer = setTimeout(() => setIsIdle(true), timeoutMs);
+    const goIdle = debounce(() => setIsIdle(true), timeoutMs);
     const wake = () => {
       setIsIdle(false);
-      clearTimeout(timer);
-      timer = setTimeout(() => setIsIdle(true), timeoutMs);
+      goIdle.run();
     };
 
+    goIdle.run();
     element.addEventListener('pointermove', wake);
     element.addEventListener('keydown', wake);
     return () => {
-      clearTimeout(timer);
+      goIdle.cancel();
       element.removeEventListener('pointermove', wake);
       element.removeEventListener('keydown', wake);
     };
