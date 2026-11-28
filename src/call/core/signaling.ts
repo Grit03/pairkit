@@ -32,12 +32,23 @@ type UnknownRecord = Record<string, unknown>;
 const isRecord = (value: unknown): value is UnknownRecord =>
   typeof value === 'object' && value !== null;
 
+// Every RTCSdpType, so setRemoteDescription only gets types it knows.
+const SDP_TYPES = {
+  offer: true,
+  answer: true,
+  pranswer: true,
+  rollback: true,
+} satisfies Record<RTCSdpType, true>;
+
 // One check per message type: a new type does not compile without one.
 const PAYLOAD_CHECKS = {
   join: () => true,
   leave: () => true,
   description: ({ description }) =>
-    isRecord(description) && typeof description.type === 'string',
+    isRecord(description) &&
+    typeof description.type === 'string' &&
+    Object.hasOwn(SDP_TYPES, description.type) &&
+    (description.sdp === undefined || typeof description.sdp === 'string'),
   candidate: ({ candidate }) => candidate === null || isRecord(candidate),
   'video-request': ({ maxHeight, source }) =>
     (maxHeight === null || typeof maxHeight === 'number') &&
