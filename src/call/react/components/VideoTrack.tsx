@@ -1,5 +1,5 @@
-import { useEffect, useRef, type RefObject } from 'react';
-import { useRenderWatch } from '../hooks/internal/useRenderWatch';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { watchPainting } from '../../core/paintedFrames';
 
 type VideoTrackProps = {
   stream: MediaStream | null;
@@ -7,7 +7,7 @@ type VideoTrackProps = {
   muted?: boolean;
   // Pass one when the parent also needs the element (e.g. adaptive stream).
   videoRef?: RefObject<HTMLVideoElement | null>;
-  // Names a camera video in the diagnostic log when it stops painting.
+  // Names this video in the call stats' painted-frame counts.
   watchLabel?: string;
 };
 
@@ -21,7 +21,22 @@ export function VideoTrack({
 }: VideoTrackProps) {
   const ownRef = useRef<HTMLVideoElement>(null);
   const ref = videoRef ?? ownRef;
-  useRenderWatch(ref, stream, watchLabel);
+
+  // A callback ref with a cleanup (React 19): the element is watched exactly
+  // while it is mounted, with no effect or timer of its own.
+  // https://react.dev/reference/react-dom/components/common#ref-callback
+  const attachVideo = useCallback(
+    (video: HTMLVideoElement | null) => {
+      if (!video) return;
+      ref.current = video;
+      const unwatch = watchLabel ? watchPainting(video, watchLabel) : null;
+      return () => {
+        ref.current = null;
+        unwatch?.();
+      };
+    },
+    [ref, watchLabel],
+  );
 
   useEffect(() => {
     const video = ref.current;
@@ -33,6 +48,12 @@ export function VideoTrack({
   }, [ref, stream]);
 
   return (
-    <video ref={ref} className={className} autoPlay playsInline muted={muted} />
+    <video
+      ref={attachVideo}
+      className={className}
+      autoPlay
+      playsInline
+      muted={muted}
+    />
   );
 }

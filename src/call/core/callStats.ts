@@ -1,4 +1,9 @@
 import { logDiagnostic, shortId } from './diagnostics';
+import {
+  readPaintedFrames,
+  summarizePainting,
+  type PaintSnapshot,
+} from './paintedFrames';
 
 // Every few seconds, one log line that says where each video and sound stops:
 // at the encoder (encoded 0), on the way (packets 0), or at the decoder
@@ -152,6 +157,8 @@ const describePath = (
   };
 };
 
+type Sample = { stats: RTCStatsReport; painting: PaintSnapshot };
+
 // Logs a summary every STATS_INTERVAL_MS, each one compared with the report
 // before it, until the returned function is called (or the connection is
 // closed, when getStats() starts to fail).
@@ -160,17 +167,21 @@ export const startStatsSampler = (
   labels: StatsLabels,
 ) => {
   const controller = new AbortController();
-  const sampleAfter = (previous: RTCStatsReport | null) =>
+  const sampleAfter = (previous: Sample | null) =>
     setTimeout(async () => {
       const stats = await connection.getStats().catch(() => null);
       if (!stats || controller.signal.aborted) return;
+      const painting = readPaintedFrames();
       // Nothing to report before the first negotiation.
       if (connection.connectionState !== 'new')
         logDiagnostic('call stats', {
           state: connection.connectionState,
-          ...summarizeStats(stats, previous, labels),
+          ...summarizeStats(stats, previous?.stats ?? null, labels),
+          painted: summarizePainting(painting, previous?.painting ?? null),
+          // A hidden window paints nothing, on purpose.
+          visible: document.visibilityState === 'visible',
         });
-      sampleAfter(stats);
+      sampleAfter({ stats, painting });
     }, STATS_INTERVAL_MS);
   sampleAfter(null);
   return () => controller.abort();
