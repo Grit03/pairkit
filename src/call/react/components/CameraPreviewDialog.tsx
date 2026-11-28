@@ -42,30 +42,45 @@ export function CameraPreviewDialog({
   const isMirrored = useMirrorSelfView();
   const handedOverRef = useRef<MediaStreamTrack | null>(null);
 
-  // Opens the chosen camera. Switching cameras closes the previous preview.
+  // Opens the chosen camera. Switching cameras (or closing) stops the
+  // previous preview, once it has opened, unless it was handed over.
   useEffect(() => {
-    let isCurrent = true;
-    let openedTrack: MediaStreamTrack | null = null;
-    setPreview({ status: 'loading' });
-    acquireTrack('camera', deviceId).then(
+    const controller = new AbortController();
+    const opening = acquireTrack('camera', deviceId);
+    opening.then(
       async (track) => {
-        if (!isCurrent) return track.stop();
-        openedTrack = track;
+        if (controller.signal.aborted) return;
         setPreview({ status: 'ready', track });
         // Camera names are only readable once one is open.
         const found = await listCameras();
-        if (isCurrent) setCameras(found);
+        if (!controller.signal.aborted) setCameras(found);
       },
       (error: unknown) => {
-        if (isCurrent) setPreview({ status: 'error', error });
+        if (!controller.signal.aborted) setPreview({ status: 'error', error });
       },
     );
     return () => {
-      isCurrent = false;
-      if (openedTrack && openedTrack !== handedOverRef.current)
-        openedTrack.stop();
+      controller.abort();
+      opening.then(
+        (track) => {
+          if (track !== handedOverRef.current) track.stop();
+        },
+        () => {},
+      );
     };
   }, [deviceId, attempt]);
+
+  // Loading is set here, in the event, not in the effect it triggers.
+  // https://react.dev/learn/you-might-not-need-an-effect#sending-a-post-request
+  const changeCamera = (nextDeviceId: string) => {
+    setPreview({ status: 'loading' });
+    setDeviceId(nextDeviceId);
+  };
+
+  const retry = () => {
+    setPreview({ status: 'loading' });
+    setAttempt((count) => count + 1);
+  };
 
   const previewStream = useMemo(
     () =>
@@ -123,10 +138,7 @@ export function CameraPreviewDialog({
                   권한 설정 열기
                 </button>
               ) : null}
-              <button
-                type="button"
-                onClick={() => setAttempt((count) => count + 1)}
-              >
+              <button type="button" onClick={retry}>
                 다시 시도
               </button>
             </div>
@@ -139,7 +151,7 @@ export function CameraPreviewDialog({
         <span className="camera-preview-select">
           <select
             value={activeDeviceId}
-            onChange={(event) => setDeviceId(event.target.value)}
+            onChange={(event) => changeCamera(event.target.value)}
             disabled={cameras.length === 0}
           >
             {cameras.length === 0 ? (
