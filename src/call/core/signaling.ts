@@ -65,7 +65,7 @@ const isPayloadType = (type: unknown): type is SignalPayload['type'] =>
 
 // Anything in the room can send anything (another build, a bug, junk):
 // only messages shaped like ours get through.
-export const isSignalMessage = (value: unknown): value is SignalMessage =>
+const isSignalMessage = (value: unknown): value is SignalMessage =>
   isRecord(value) &&
   typeof value.senderId === 'string' &&
   isPayloadType(value.type) &&
