@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { useRenderWatch } from '../hooks/internal/useRenderWatch';
 
 type VideoTrackProps = {
   stream: MediaStream | null;
@@ -6,6 +7,8 @@ type VideoTrackProps = {
   muted?: boolean;
   // Pass one when the parent also needs the element (e.g. adaptive stream).
   videoRef?: RefObject<HTMLVideoElement | null>;
+  // Names a camera video in the diagnostic log when it stops painting.
+  watchLabel?: string;
 };
 
 // Attaches a MediaStream to a <video>.
@@ -14,9 +17,11 @@ export function VideoTrack({
   className,
   muted,
   videoRef,
+  watchLabel,
 }: VideoTrackProps) {
   const ownRef = useRef<HTMLVideoElement>(null);
   const ref = videoRef ?? ownRef;
+  useRenderWatch(ref, stream, watchLabel);
 
   useEffect(() => {
     const video = ref.current;
