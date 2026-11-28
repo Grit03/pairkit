@@ -20,7 +20,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [lint, typecheck, test]
+        include:
+          # lint only reads root config; tests only import server code.
+          - task: lint
+            root: true
+            server: false
+          # tsconfig also covers server/*.ts, which needs the server's own types.
+          - task: typecheck
+            root: true
+            server: true
+          - task: test
+            root: false
+            server: true
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -30,7 +41,8 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             server/package-lock.json
-      - run: npm ci
-      # tsconfig also covers server/*.ts, which needs the server's own types.
-      - run: npm ci --prefix server
+      - if: matrix.root
+        run: npm ci
+      - if: matrix.server
+        run: npm ci --prefix server
       - run: npm run ${{ matrix.task }}
