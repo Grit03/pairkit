@@ -1,4 +1,4 @@
-import type { TileId } from '../hooks/useFocusLayout';
+import type { TileId } from '../callLayout';
 import { LocalScreenShare } from './LocalScreenShare';
 import { LocalVideo } from './LocalVideo';
 import { RemoteCamera } from './RemoteCamera';
