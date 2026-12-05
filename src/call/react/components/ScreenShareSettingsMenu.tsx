@@ -1,7 +1,7 @@
 import { Settings2, Volume2 } from 'lucide-react';
 import { useId } from 'react';
 import { useScreenShareToggle } from '../hooks/useScreenShareToggle';
-import { SCREEN_SHARE_MODES } from './ScreenSharePicker';
+import { SCREEN_SHARE_OPTIONS } from '../screenShareOptions';
 
 // The gear next to "stop" while sharing: change the quality or the
 // computer's sound without stopping and picking the screen again.
@@ -31,7 +31,7 @@ export function ScreenShareSettingsMenu() {
       <div id={menuId} popover="auto" className="share-settings">
         <fieldset className="share-settings-modes">
           <legend>화질</legend>
-          {SCREEN_SHARE_MODES.map((option) => (
+          {SCREEN_SHARE_OPTIONS.map((option) => (
             <label key={option.mode} className="share-settings-option">
               <input
                 type="radio"

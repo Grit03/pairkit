@@ -1184,6 +1184,14 @@ input:focus-visible {
   align-items: center;
   justify-content: space-between;
 }
+.dialog-header-actions {
+  display: flex;
+  gap: 4px;
+}
+.dialog-icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .dialog-header h2 {
   margin: 0;
   font-size: 18px;
@@ -1396,15 +1404,6 @@ input:focus-visible {
 .screen-picker {
   width: min(760px, calc(100% - 32px));
 }
-.screen-picker-header-actions {
-  display: flex;
-  gap: 4px;
-}
-.screen-picker-header-actions button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 .screen-picker-tabs {
   display: flex;
   gap: 4px;

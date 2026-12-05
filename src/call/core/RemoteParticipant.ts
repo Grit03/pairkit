@@ -1,7 +1,7 @@
 import type { PublishedTrack, TrackSource } from './LocalParticipant';
 import { logDiagnostic, shortId } from './diagnostics';
 import { PeerConnection, type VideoSource } from './PeerConnection';
-import type { SignalPayload } from './signaling';
+import type { DeviceState, SignalPayload } from './signaling';
 
 type RemoteParticipantOptions = {
   identity: string;
@@ -15,11 +15,6 @@ type RemoteParticipantOptions = {
 };
 
 type ReceivedTrack = { track: MediaStreamTrack; streamId: string };
-
-type DeviceState = Omit<
-  Extract<SignalPayload, { type: 'device-state' }>,
-  'type'
->;
 
 // The other person in the 1:1 call and the media connection to them.
 export class RemoteParticipant {

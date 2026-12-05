@@ -6,6 +6,7 @@ import {
   RectangleHorizontal,
 } from 'lucide-react';
 import { useRef } from 'react';
+import { getCallLayout } from '../callLayout';
 import { CallHeader } from '../components/CallHeader';
 import { CameraToggle } from '../components/CameraToggle';
 import { ControlButton } from '../components/ControlButton';
@@ -21,29 +22,9 @@ import { useIdle } from '../hooks/useIdle';
 import { useLocalParticipant } from '../hooks/useLocalParticipant';
 import { useMiniWindow } from '../hooks/useMiniWindow';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
-import { useViewMode, type ViewMode } from '../hooks/useViewMode';
+import { useViewMode } from '../hooks/useViewMode';
 
 const HIDE_CONTROLS_AFTER_MS = 3000;
-
-type CallLayout = ViewMode | 'screen';
-
-// Any shared screen switches to tiles. The mini window is too small for
-// tiles: it shows their screen if they share, else just them.
-const getCallLayout = ({
-  hasTheirScreen,
-  hasMyScreen,
-  isMini,
-  viewMode,
-}: {
-  hasTheirScreen: boolean;
-  hasMyScreen: boolean;
-  isMini: boolean;
-  viewMode: ViewMode;
-}): CallLayout => {
-  if (hasTheirScreen || (hasMyScreen && !isMini)) return 'screen';
-  if (isMini) return 'spotlight';
-  return viewMode;
-};
 
 // The whole 1:1 call screen.
 // Must be rendered inside <CallRoom>.
@@ -52,22 +33,17 @@ export function VideoCall() {
   const { viewMode, toggleViewMode } = useViewMode();
   const { connectionState, screenShareStream } = useRemoteParticipant();
   const { isScreenShareEnabled } = useLocalParticipant();
-  const hasTheirScreen = screenShareStream !== null;
-  const { tiles, focused, isGrid, focus, toggleGrid } = useFocusLayout({
-    hasTheirScreen,
+  const sharing = {
+    hasTheirScreen: screenShareStream !== null,
     hasMyScreen: isScreenShareEnabled,
     isMini,
-  });
+  };
+  const { tiles, focused, isGrid, focus, toggleGrid } = useFocusLayout(sharing);
   const callRef = useRef<HTMLDivElement>(null);
   const isIdle = useIdle(callRef, HIDE_CONTROLS_AFTER_MS);
   // Only tuck the controls away while the call is actually up.
   const hidesChrome = isIdle && connectionState === 'connected';
-  const layout = getCallLayout({
-    hasTheirScreen,
-    hasMyScreen: isScreenShareEnabled,
-    isMini,
-    viewMode,
-  });
+  const layout = getCallLayout(sharing, viewMode);
   const isSplit = viewMode === 'split';
 
   return (

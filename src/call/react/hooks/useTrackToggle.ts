@@ -5,8 +5,8 @@ import {
   acquireTrack,
   getMediaErrorMessage,
   isPermissionDenied,
-  loadCameraDeviceId,
 } from '../localMedia';
+import { loadCameraDeviceId } from '../settings';
 import { useLocalParticipant } from './useLocalParticipant';
 
 // Turns the mic or camera on and off. Devices start off; the first

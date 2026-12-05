@@ -1,6 +1,13 @@
+import { logDiagnostic } from './diagnostics';
+
+// Whether our camera and mic are on, as the other person should show it.
+export type DeviceState = {
+  isCameraEnabled: boolean;
+  isMicrophoneEnabled: boolean;
+};
+
+// What the peers send each other (the server only relays it).
 export type SignalPayload =
-  | { type: 'join' }
-  | { type: 'leave' }
   | { type: 'description'; description: RTCSessionDescriptionInit }
   | { type: 'candidate'; candidate: RTCIceCandidateInit | null }
   // "Show me at most this tall" (null = no limit), sent by the viewer.
@@ -15,40 +22,115 @@ export type SignalPayload =
   | { type: 'screen-share'; streamId: string; isSharing: boolean }
   // Camera off and mute only disable the track (it keeps sending black
   // frames and silence), so the receiver cannot tell from the media.
-  | {
-      type: 'device-state';
-      isCameraEnabled: boolean;
-      isMicrophoneEnabled: boolean;
-    };
+  | ({ type: 'device-state' } & DeviceState);
 
-export type SignalMessage = SignalPayload & { senderId: string };
+// What the server tells about the room: senderId is the peer who joined or
+// left. Only the server sends these.
+export type PresenceEvent = { type: 'peer-joined' } | { type: 'peer-left' };
+
+export type OutgoingSignal = SignalPayload & { senderId: string };
+export type SignalMessage = (SignalPayload | PresenceEvent) & {
+  senderId: string;
+};
+
+type UnknownRecord = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is UnknownRecord =>
+  typeof value === 'object' && value !== null;
+
+// Every RTCSdpType, so setRemoteDescription only gets types it knows.
+const SDP_TYPES = {
+  offer: true,
+  answer: true,
+  pranswer: true,
+  rollback: true,
+} satisfies Record<RTCSdpType, true>;
+
+const isSessionDescription = (value: unknown) =>
+  isRecord(value) &&
+  typeof value.type === 'string' &&
+  Object.hasOwn(SDP_TYPES, value.type) &&
+  (value.sdp === undefined || typeof value.sdp === 'string');
+
+// Fields per message type. An unknown type is not ours.
+const hasPayloadFields = (message: UnknownRecord) => {
+  switch (message.type) {
+    case 'peer-joined':
+    case 'peer-left':
+      return true;
+    case 'description':
+      return isSessionDescription(message.description);
+    case 'candidate':
+      return message.candidate === null || isRecord(message.candidate);
+    case 'video-request': {
+      const { maxHeight, source } = message;
+      return (
+        (maxHeight === null || typeof maxHeight === 'number') &&
+        (source === undefined ||
+          source === 'camera' ||
+          source === 'screen_share')
+      );
+    }
+    case 'screen-share':
+      return (
+        typeof message.streamId === 'string' &&
+        typeof message.isSharing === 'boolean'
+      );
+    case 'device-state':
+      return (
+        typeof message.isCameraEnabled === 'boolean' &&
+        typeof message.isMicrophoneEnabled === 'boolean'
+      );
+    default:
+      return false;
+  }
+};
+
+// Anything in the room can send anything (another build, a bug, junk):
+// only messages shaped like ours get through.
+const isSignalMessage = (value: unknown): value is SignalMessage =>
+  isRecord(value) &&
+  typeof value.senderId === 'string' &&
+  hasPayloadFields(value);
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+// Dropped messages are logged so a sent report shows why a signal had no
+// effect. Only the type: a description carries the whole SDP.
+const deliverSignal = (
+  value: unknown,
+  onMessage: (message: SignalMessage) => void,
+) => {
+  if (isSignalMessage(value)) return onMessage(value);
+  logDiagnostic('signal dropped', {
+    reason: 'unexpected shape',
+    type: isRecord(value) ? String(value.type) : typeof value,
+  });
+};
 
 export type SignalingCloseReason = 'room-full' | 'disconnected';
 
+export type SignalingCallbacks = {
+  // The server can now relay and will tell who is in the room.
+  onOpen: () => void;
+  onMessage: (message: SignalMessage) => void;
+  onClose: (reason: SignalingCloseReason) => void;
+};
+
 export type SignalingChannel = {
-  send: (message: SignalMessage) => void;
-  subscribe: (
-    onMessage: (message: SignalMessage) => void,
-    onClose: (reason: SignalingCloseReason) => void,
-  ) => void;
+  send: (message: OutgoingSignal) => void;
+  subscribe: (callbacks: SignalingCallbacks) => void;
   close: () => void;
 };
 
 // Must match server/index.ts.
 const CLOSE_CODE_ROOM_FULL = 4001;
-
-// Same machine only: lets two dev windows call each other without the server.
-const createLocalSignaling = (roomCode: string): SignalingChannel => {
-  const channel = new BroadcastChannel(`pairkit:${roomCode}`);
-  return {
-    send: (message) => channel.postMessage(message),
-    subscribe: (onMessage) => {
-      channel.onmessage = (event: MessageEvent<SignalMessage>) =>
-        onMessage(event.data);
-    },
-    close: () => channel.close(),
-  };
-};
 
 // https://developer.mozilla.org/en-US/docs/Web/API/WebSocket
 // No auto-reconnect: a dropped socket only matters before the peers connect
@@ -56,46 +138,43 @@ const createLocalSignaling = (roomCode: string): SignalingChannel => {
 const createWebSocketSignaling = (
   serverUrl: string,
   roomCode: string,
+  peerId: string,
 ): SignalingChannel => {
   const url = new URL(serverUrl);
   url.searchParams.set('room', roomCode);
+  url.searchParams.set('id', peerId);
   const socket = new WebSocket(url);
-  const queuedMessages: string[] = [];
-  let closeReason: SignalingCloseReason | null = null;
-  let handleClose: ((reason: SignalingCloseReason) => void) | null = null;
-
-  socket.onopen = () =>
-    queuedMessages.splice(0).forEach((text) => socket.send(text));
-  socket.onclose = (event) => {
-    closeReason =
-      event.code === CLOSE_CODE_ROOM_FULL ? 'room-full' : 'disconnected';
-    handleClose?.(closeReason);
-  };
 
   return {
+    // Nothing is sent before the server says who is there, which comes only
+    // after the socket opened.
     send: (message) => {
-      const text = JSON.stringify(message);
-      if (socket.readyState === WebSocket.OPEN) socket.send(text);
-      else if (socket.readyState === WebSocket.CONNECTING)
-        queuedMessages.push(text);
+      if (socket.readyState === WebSocket.OPEN)
+        socket.send(JSON.stringify(message));
     },
-    subscribe: (onMessage, onClose) => {
-      socket.onmessage = (event: MessageEvent<string>) =>
-        onMessage(JSON.parse(event.data));
-      handleClose = onClose;
-      // The server may have rejected us (room full) before we subscribed.
-      if (closeReason) onClose(closeReason);
+    subscribe: ({ onOpen, onMessage, onClose }) => {
+      socket.onopen = onOpen;
+      socket.onmessage = (event: MessageEvent<string>) => {
+        const message = parseJson(event.data);
+        if (message === undefined)
+          logDiagnostic('signal dropped', { reason: 'invalid json' });
+        else deliverSignal(message, onMessage);
+      };
+      socket.onclose = (event) =>
+        onClose(
+          event.code === CLOSE_CODE_ROOM_FULL ? 'room-full' : 'disconnected',
+        );
     },
     close: () => {
-      handleClose = null;
+      socket.onclose = null;
       socket.close();
     },
   };
 };
 
-const SIGNALING_URL = import.meta.env.VITE_SIGNALING_URL;
+// Without a configured server: the one `npm run server` starts.
+const SIGNALING_URL =
+  import.meta.env.VITE_SIGNALING_URL ?? 'ws://localhost:8787';
 
-export const createSignaling = (roomCode: string) =>
-  SIGNALING_URL
-    ? createWebSocketSignaling(SIGNALING_URL, roomCode)
-    : createLocalSignaling(roomCode);
+export const createSignaling = (roomCode: string, peerId: string) =>
+  createWebSocketSignaling(SIGNALING_URL, roomCode, peerId);

@@ -130,7 +130,7 @@ export const createScreenShareTracks = async (
     // Tells the encoder what it is looking at: 'text' turns on its screen
     // content tuning and keeps resolution over frame rate.
     // https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/contentHint
-    video.contentHint = SCREEN_SHARE_PRESETS[mode].contentHint;
+    video.contentHint = mode;
     return { video, audio };
   } catch (error) {
     throw toMediaDeviceError('screen_share', error);
@@ -145,7 +145,7 @@ export const applyScreenShareMode = async (
   mode: ScreenShareMode,
 ) => {
   await track.applyConstraints(getScreenShareConstraints(mode));
-  track.contentHint = SCREEN_SHARE_PRESETS[mode].contentHint;
+  track.contentHint = mode;
 };
 
 // Labels stay empty until a camera has been opened once.

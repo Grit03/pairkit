@@ -4,10 +4,9 @@ import {
   RefreshCw,
   ShieldAlert,
   Volume2,
-  X,
+  type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
 import type { ScreenShareMode } from '../../core/mediaQuality';
 import type { ScreenSource, ScreenSourceList } from '../../../preload';
 import {
@@ -15,7 +14,9 @@ import {
   loadShareSystemAudio,
   saveScreenShareMode,
   saveShareSystemAudio,
-} from '../localMedia';
+} from '../settings';
+import { SCREEN_SHARE_OPTIONS } from '../screenShareOptions';
+import { ModalDialog } from './ModalDialog';
 
 type SourceKind = ScreenSource['kind'];
 
@@ -24,23 +25,14 @@ type Listing =
   | { status: 'ready'; list: ScreenSourceList }
   | { status: 'error' };
 
-const KIND_TABS: { kind: SourceKind; label: string }[] = [
-  { kind: 'screen', label: '전체 화면' },
-  { kind: 'window', label: '창' },
-];
-
-export const SCREEN_SHARE_MODES: {
-  mode: ScreenShareMode;
-  title: string;
-  detail: string;
-}[] = [
-  { mode: 'text', title: '선명하게', detail: '문서·코드 · 최대 1440p 15fps' },
-  {
-    mode: 'motion',
-    title: '부드럽게',
-    detail: '영상·애니메이션 · 1080p 30fps',
-  },
-];
+const KIND_TABS = [
+  { kind: 'screen', label: '전체 화면', icon: Monitor },
+  { kind: 'window', label: '창', icon: AppWindow },
+] satisfies {
+  kind: SourceKind;
+  label: string;
+  icon: LucideIcon;
+}[];
 
 // Placeholder cards while the list loads: the same size as real ones, so
 // nothing below them moves when the thumbnails arrive.
@@ -69,8 +61,6 @@ export function ScreenSharePicker({
   onConfirm,
   onCancel,
 }: ScreenSharePickerProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
   const [listing, setListing] = useState<Listing>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [kind, setKind] = useState<SourceKind>('screen');
@@ -78,12 +68,6 @@ export function ScreenSharePicker({
   const [mode, setMode] = useState(loadScreenShareMode);
   const [shareSystemAudio, setShareSystemAudio] =
     useState(loadShareSystemAudio);
-
-  // StrictMode runs this twice: open only once.
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
 
   // One listing per open (or per refresh): thumbnails are a capture of every
   // window, so they are not refreshed on a timer.
@@ -120,40 +104,23 @@ export function ScreenSharePicker({
     onConfirm(sourceId, mode, SYSTEM_AUDIO_SUPPORTED && shareSystemAudio);
   };
 
-  return createPortal(
-    <dialog
-      ref={dialogRef}
-      className="dialog screen-picker"
-      aria-labelledby={titleId}
-      // Light dismiss: a click on the backdrop (never inside the dialog,
-      // padding included) or Esc closes it, then onClose runs.
-      // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog#closedby
-      closedby="any"
+  return (
+    <ModalDialog
+      title="화면 공유"
+      className="screen-picker"
       onClose={onCancel}
+      headerActions={
+        <button
+          type="button"
+          className="dialog-icon-button"
+          onClick={refresh}
+          aria-label="목록 새로고침"
+          disabled={listing.status === 'loading'}
+        >
+          <RefreshCw aria-hidden />
+        </button>
+      }
     >
-      <header className="dialog-header">
-        <h2 id={titleId}>화면 공유</h2>
-        <div className="screen-picker-header-actions">
-          <button
-            type="button"
-            className="dialog-icon-button"
-            onClick={refresh}
-            aria-label="목록 새로고침"
-            disabled={listing.status === 'loading'}
-          >
-            <RefreshCw aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="dialog-icon-button"
-            onClick={onCancel}
-            aria-label="닫기"
-          >
-            <X aria-hidden />
-          </button>
-        </div>
-      </header>
-
       {list?.permission === 'denied' ? (
         <PermissionNotice canRelaunch={list.canRelaunch} onRetry={refresh} />
       ) : (
@@ -167,11 +134,7 @@ export function ScreenSharePicker({
                 aria-selected={kind === tab.kind}
                 onClick={() => setKind(tab.kind)}
               >
-                {tab.kind === 'screen' ? (
-                  <Monitor aria-hidden />
-                ) : (
-                  <AppWindow aria-hidden />
-                )}
+                <tab.icon aria-hidden />
                 {tab.label}
               </button>
             ))}
@@ -234,7 +197,7 @@ export function ScreenSharePicker({
 
           <fieldset className="screen-picker-modes">
             <legend>화질</legend>
-            {SCREEN_SHARE_MODES.map((option) => (
+            {SCREEN_SHARE_OPTIONS.map((option) => (
               <label key={option.mode} className="screen-picker-mode">
                 <input
                   type="radio"
@@ -282,8 +245,7 @@ export function ScreenSharePicker({
           공유 시작
         </button>
       </footer>
-    </dialog>,
-    document.body,
+    </ModalDialog>
   );
 }
 
