@@ -83,7 +83,14 @@ export class PeerConnection {
     this.#videoCodecs = videoCodecs;
 
     const connection = this.#connection;
-    connection.onnegotiationneeded = () => this.#offer();
+    connection.onnegotiationneeded = () => {
+      // Rolling back our first offer can leave ICE gathering stuck with no
+      // candidates (crbug.com/591772066, not yet fixed in our Electron). Both
+      // sides negotiate as soon as they meet, so the polite side lets the
+      // other make the first offer; what it skipped renegotiates once stable.
+      if (this.#isPolite && !connection.currentRemoteDescription) return;
+      this.#offer();
+    };
     connection.onicecandidate = ({ candidate }) =>
       sendSignal({ type: 'candidate', candidate: candidate?.toJSON() ?? null });
     connection.ontrack = ({ track, streams }) =>
