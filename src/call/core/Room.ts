@@ -14,11 +14,7 @@ import {
   type SignalPayload,
 } from './signaling';
 
-// Whether we are in the room (not whether the other person is: see
-// remoteParticipant). idle: not asked to join yet. joining: until the server
-// is reached. joined: the server knows we are here. left: for good (see
-// disconnectReason); a Room is single use.
-export type JoinState = 'idle' | 'joining' | 'joined' | 'left';
+export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
 
 export type DisconnectReason =
   | 'client-initiated'
@@ -28,7 +24,7 @@ export type DisconnectReason =
 // What a Room tells its listeners about. MediaConnectionStateChanged is the
 // state of the direct (P2P) media link, apart from signaling.
 export const RoomEvent = {
-  JoinStateChanged: 'joinStateChanged',
+  ConnectionStateChanged: 'connectionStateChanged',
   Disconnected: 'disconnected',
   ParticipantConnected: 'participantConnected',
   ParticipantDisconnected: 'participantDisconnected',
@@ -44,7 +40,7 @@ export const RoomEvent = {
 export type RoomEventName = (typeof RoomEvent)[keyof typeof RoomEvent];
 
 type RoomEventCallbacks = {
-  [RoomEvent.JoinStateChanged]: (state: JoinState) => void;
+  [RoomEvent.ConnectionStateChanged]: (state: ConnectionState) => void;
   [RoomEvent.Disconnected]: (reason: DisconnectReason) => void;
   [RoomEvent.ParticipantConnected]: (participant: RemoteParticipant) => void;
   [RoomEvent.ParticipantDisconnected]: (participant: RemoteParticipant) => void;
@@ -88,7 +84,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
     },
   });
   #remoteParticipant: RemoteParticipant | null = null;
-  #state: JoinState = 'idle';
+  #state: ConnectionState = 'disconnected';
   #disconnectReason: DisconnectReason | null = null;
   #signaling: SignalingChannel | null = null;
   #name = '';
@@ -112,7 +108,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
 
   async connect(roomCode: string) {
     this.#name = roomCode;
-    this.#setState('joining');
+    this.#setState('connecting');
     // Camera and mic are not needed to join: they start off and are published
     // when the user turns them on (see LocalParticipant.publishTrack).
     const videoCodecs = await getPreferredVideoCodecs().catch(
@@ -127,21 +123,20 @@ export class Room extends Emitter<RoomEventCallbacks> {
       room: roomCode,
       codecs: [...new Set(videoCodecs.map(({ mimeType }) => mimeType))],
     });
-    const hasLeftMeanwhile = this.#state === 'left';
-    if (hasLeftMeanwhile) return;
+    const wasDisconnectedMeanwhile = this.#state === 'disconnected';
+    if (wasDisconnectedMeanwhile) return;
 
-    // The server tells us who is in the room ('peer-joined'), so there is
-    // nothing to announce ourselves.
-    this.#signaling = createSignaling(roomCode, this.localParticipant.identity);
-    this.#signaling.subscribe({
-      onOpen: () => this.#setState('joined'),
-      onMessage: (message) => this.#handleSignal(message, videoCodecs),
-      onClose: (reason) => {
+    this.#signaling = createSignaling(roomCode);
+    this.#signaling.subscribe(
+      (message) => this.#handleSignal(message, videoCodecs),
+      (reason) => {
         if (reason === 'room-full') return this.#disconnect('room-full');
         // An established call keeps going: media is P2P, not via the server.
         if (!this.#remoteParticipant) this.#disconnect('signaling-lost');
       },
-    });
+    );
+    this.#setState('connected');
+    this.#send({ type: 'join' });
   }
 
   disconnect() {
@@ -151,13 +146,13 @@ export class Room extends Emitter<RoomEventCallbacks> {
   #disconnect(reason: DisconnectReason) {
     if (this.#disconnectReason === 'client-initiated') return;
     logDiagnostic('room', { event: 'left', reason });
-    // Closing is the goodbye: the server tells the other person ('peer-left').
+    this.#send({ type: 'leave' });
     this.#signaling?.close();
     this.#signaling = null;
     this.#removeRemoteParticipant();
     this.localParticipant.unpublishTracks();
     this.#disconnectReason = reason;
-    this.#setState('left');
+    this.#setState('disconnected');
     this.emit(RoomEvent.Disconnected, reason);
   }
 
@@ -165,20 +160,21 @@ export class Room extends Emitter<RoomEventCallbacks> {
     const { senderId, ...payload } = message;
     if (senderId === this.localParticipant.identity) return;
 
-    if (payload.type === 'peer-joined')
-      return this.#handlePeerJoined(senderId, videoCodecs);
+    if (payload.type === 'join') {
+      const isCurrentParticipant =
+        senderId === this.#remoteParticipant?.identity;
+      if (isCurrentParticipant) return;
+      // 1:1 only: a newcomer replaces the current participant.
+      this.#removeRemoteParticipant();
+      this.#send({ type: 'join' }); // let the newcomer discover us too
+      this.#addRemoteParticipant(senderId, videoCodecs);
+      return;
+    }
 
     const participant = this.#remoteParticipant;
     if (participant?.identity !== senderId) return;
-    if (payload.type === 'peer-left') return this.#removeRemoteParticipant();
+    if (payload.type === 'leave') return this.#removeRemoteParticipant();
     participant.handleSignal(payload);
-  }
-
-  #handlePeerJoined(identity: string, videoCodecs: RTCRtpCodec[]) {
-    if (identity === this.#remoteParticipant?.identity) return;
-    // 1:1 only: a newcomer replaces the current participant.
-    this.#removeRemoteParticipant();
-    this.#addRemoteParticipant(identity, videoCodecs);
   }
 
   #addRemoteParticipant(identity: string, videoCodecs: RTCRtpCodec[]) {
@@ -220,9 +216,9 @@ export class Room extends Emitter<RoomEventCallbacks> {
     });
   }
 
-  #setState(state: JoinState) {
+  #setState(state: ConnectionState) {
     this.#state = state;
-    this.emit(RoomEvent.JoinStateChanged, state);
+    this.emit(RoomEvent.ConnectionStateChanged, state);
   }
 
   #send(payload: SignalPayload) {
