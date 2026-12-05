@@ -6,8 +6,9 @@ export type DeviceState = {
   isMicrophoneEnabled: boolean;
 };
 
-// What the peers send each other (the server only relays it).
 export type SignalPayload =
+  | { type: 'join' }
+  | { type: 'leave' }
   | { type: 'description'; description: RTCSessionDescriptionInit }
   | { type: 'candidate'; candidate: RTCIceCandidateInit | null }
   // "Show me at most this tall" (null = no limit), sent by the viewer.
@@ -24,14 +25,7 @@ export type SignalPayload =
   // frames and silence), so the receiver cannot tell from the media.
   | ({ type: 'device-state' } & DeviceState);
 
-// What the server tells about the room: senderId is the peer who joined or
-// left. Only the server sends these.
-export type PresenceEvent = { type: 'peer-joined' } | { type: 'peer-left' };
-
-export type OutgoingSignal = SignalPayload & { senderId: string };
-export type SignalMessage = (SignalPayload | PresenceEvent) & {
-  senderId: string;
-};
+export type SignalMessage = SignalPayload & { senderId: string };
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -55,8 +49,8 @@ const isSessionDescription = (value: unknown) =>
 // Fields per message type. An unknown type is not ours.
 const hasPayloadFields = (message: UnknownRecord) => {
   switch (message.type) {
-    case 'peer-joined':
-    case 'peer-left':
+    case 'join':
+    case 'leave':
       return true;
     case 'description':
       return isSessionDescription(message.description);
@@ -116,21 +110,30 @@ const deliverSignal = (
 
 export type SignalingCloseReason = 'room-full' | 'disconnected';
 
-export type SignalingCallbacks = {
-  // The server can now relay and will tell who is in the room.
-  onOpen: () => void;
-  onMessage: (message: SignalMessage) => void;
-  onClose: (reason: SignalingCloseReason) => void;
-};
-
 export type SignalingChannel = {
-  send: (message: OutgoingSignal) => void;
-  subscribe: (callbacks: SignalingCallbacks) => void;
+  send: (message: SignalMessage) => void;
+  subscribe: (
+    onMessage: (message: SignalMessage) => void,
+    onClose: (reason: SignalingCloseReason) => void,
+  ) => void;
   close: () => void;
 };
 
 // Must match server/index.ts.
 const CLOSE_CODE_ROOM_FULL = 4001;
+
+// Same machine only: lets two dev windows call each other without the server.
+const createLocalSignaling = (roomCode: string): SignalingChannel => {
+  const channel = new BroadcastChannel(`pairkit:${roomCode}`);
+  return {
+    send: (message) => channel.postMessage(message),
+    subscribe: (onMessage) => {
+      channel.onmessage = ({ data }: MessageEvent<unknown>) =>
+        deliverSignal(data, onMessage);
+    },
+    close: () => channel.close(),
+  };
+};
 
 // https://developer.mozilla.org/en-US/docs/Web/API/WebSocket
 // No auto-reconnect: a dropped socket only matters before the peers connect
@@ -138,43 +141,50 @@ const CLOSE_CODE_ROOM_FULL = 4001;
 const createWebSocketSignaling = (
   serverUrl: string,
   roomCode: string,
-  peerId: string,
 ): SignalingChannel => {
   const url = new URL(serverUrl);
   url.searchParams.set('room', roomCode);
-  url.searchParams.set('id', peerId);
   const socket = new WebSocket(url);
+  const queuedMessages: string[] = [];
+  let closeReason: SignalingCloseReason | null = null;
+  let handleClose: ((reason: SignalingCloseReason) => void) | null = null;
+
+  socket.onopen = () =>
+    queuedMessages.splice(0).forEach((text) => socket.send(text));
+  socket.onclose = (event) => {
+    closeReason =
+      event.code === CLOSE_CODE_ROOM_FULL ? 'room-full' : 'disconnected';
+    handleClose?.(closeReason);
+  };
 
   return {
-    // Nothing is sent before the server says who is there, which comes only
-    // after the socket opened.
     send: (message) => {
-      if (socket.readyState === WebSocket.OPEN)
-        socket.send(JSON.stringify(message));
+      const text = JSON.stringify(message);
+      if (socket.readyState === WebSocket.OPEN) socket.send(text);
+      else if (socket.readyState === WebSocket.CONNECTING)
+        queuedMessages.push(text);
     },
-    subscribe: ({ onOpen, onMessage, onClose }) => {
-      socket.onopen = onOpen;
+    subscribe: (onMessage, onClose) => {
       socket.onmessage = (event: MessageEvent<string>) => {
         const message = parseJson(event.data);
         if (message === undefined)
           logDiagnostic('signal dropped', { reason: 'invalid json' });
         else deliverSignal(message, onMessage);
       };
-      socket.onclose = (event) =>
-        onClose(
-          event.code === CLOSE_CODE_ROOM_FULL ? 'room-full' : 'disconnected',
-        );
+      handleClose = onClose;
+      // The server may have rejected us (room full) before we subscribed.
+      if (closeReason) onClose(closeReason);
     },
     close: () => {
-      socket.onclose = null;
+      handleClose = null;
       socket.close();
     },
   };
 };
 
-// Without a configured server: the one `npm run server` starts.
-const SIGNALING_URL =
-  import.meta.env.VITE_SIGNALING_URL ?? 'ws://localhost:8787';
+const SIGNALING_URL = import.meta.env.VITE_SIGNALING_URL;
 
-export const createSignaling = (roomCode: string, peerId: string) =>
-  createWebSocketSignaling(SIGNALING_URL, roomCode, peerId);
+export const createSignaling = (roomCode: string) =>
+  SIGNALING_URL
+    ? createWebSocketSignaling(SIGNALING_URL, roomCode)
+    : createLocalSignaling(roomCode);
