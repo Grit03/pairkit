@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from 'react';
 import type { VideoSource } from '../../../core/PeerConnection';
 import type { RemoteParticipant } from '../../../core/RemoteParticipant';
+import { debounce } from '../../debounce';
 
 // Adaptive stream: watch the <video>
 // element's size, multiply by pixel density, debounce, and tell the sender.
@@ -31,27 +32,25 @@ export const useAdaptiveStream = (
     const video = videoRef.current;
     if (!video || !participant) return;
 
-    let debounceTimer: ReturnType<typeof setTimeout> | undefined;
-    const reportSize = () =>
-      participant.setDisplayedVideoHeight(
-        source,
-        getNeededVideoHeight(video, source),
-      );
-    const scheduleReport = () => {
-      clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(reportSize, RESIZE_DEBOUNCE_MS);
-    };
-    const observer = new ResizeObserver(scheduleReport);
+    const reportSize = debounce(
+      () =>
+        participant.setDisplayedVideoHeight(
+          source,
+          getNeededVideoHeight(video, source),
+        ),
+      RESIZE_DEBOUNCE_MS,
+    );
+    const observer = new ResizeObserver(reportSize.run);
     observer.observe(video);
     // The box can stay the same while the video's own shape changes (a
     // shared window was resized, or the first frame arrived).
     // https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/resize_event
-    video.addEventListener('resize', scheduleReport);
+    video.addEventListener('resize', reportSize.run);
 
     return () => {
-      clearTimeout(debounceTimer);
+      reportSize.cancel();
       observer.disconnect();
-      video.removeEventListener('resize', scheduleReport);
+      video.removeEventListener('resize', reportSize.run);
     };
   }, [videoRef, participant, source]);
 };

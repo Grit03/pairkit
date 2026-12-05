@@ -3,7 +3,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useState,
   type ReactNode,
 } from 'react';
@@ -14,7 +13,7 @@ type ToastVariant = 'error' | 'success';
 type ToastAction = { label: string; onClick: () => void };
 
 type Toast = {
-  id: number;
+  id: string;
   message: string;
   variant: ToastVariant;
   action?: ToastAction;
@@ -26,19 +25,18 @@ type ShowToast = (
   action?: ToastAction,
 ) => void;
 
-const TOAST_DURATION_MS = 4000;
 const MAX_VISIBLE_TOASTS = 3;
+// The CSS animation that sets how long a toast stays (see index.css).
+const LIFETIME_ANIMATION = 'toast-lifetime';
 
 const ToastContext = createContext<ShowToast | null>(null);
-
-let nextToastId = 0;
 
 // Short, non-blocking notices for things that failed (or finished) in the
 // background, e.g. the room code could not be copied.
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
-  const dismiss = useCallback((id: number) => {
+  const dismiss = useCallback((id: string) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
 
@@ -47,7 +45,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       setToasts((current) => {
         // The same notice twice in a row (double click) stays a single toast.
         if (current.some((toast) => toast.message === message)) return current;
-        const toast = { id: nextToastId++, message, variant, action };
+        const toast = { id: crypto.randomUUID(), message, variant, action };
         return [...current, toast].slice(-MAX_VISIBLE_TOASTS);
       });
     },
@@ -71,17 +69,8 @@ function ToastItem({
   onDismiss,
 }: {
   toast: Toast;
-  onDismiss: (id: number) => void;
+  onDismiss: (id: string) => void;
 }) {
-  const [isPaused, setIsPaused] = useState(false);
-
-  // Hovering keeps the toast up so it can actually be read.
-  useEffect(() => {
-    if (isPaused) return;
-    const timer = setTimeout(() => onDismiss(toast.id), TOAST_DURATION_MS);
-    return () => clearTimeout(timer);
-  }, [isPaused, onDismiss, toast.id]);
-
   const Icon = toast.variant === 'error' ? CircleAlert : CircleCheck;
 
   return (
@@ -90,8 +79,10 @@ function ToastItem({
       data-variant={toast.variant}
       // Errors interrupt the screen reader, other notices wait their turn.
       role={toast.variant === 'error' ? 'alert' : 'status'}
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
+      // Its lifetime runs in CSS, which also pauses it on hover and focus.
+      onAnimationEnd={(event) => {
+        if (event.animationName === LIFETIME_ANIMATION) onDismiss(toast.id);
+      }}
     >
       <Icon className="toast-icon" aria-hidden />
       <span className="toast-message">{toast.message}</span>
