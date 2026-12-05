@@ -1,13 +1,16 @@
 import WebSocket, { WebSocketServer } from 'ws';
 
-// Relays WebRTC signaling messages between the two peers of a room.
-// Media never passes through here: peers connect directly (or via TURN).
-// Client protocol: connect to ws://host:port/?room=<code>, send JSON messages
-// shaped like src/call/signaling.ts SignalMessage.
+// Relays WebRTC signaling messages between the two peers of a room and tells
+// each peer who else is there. Media never passes through here: peers connect
+// directly (or via TURN).
+// Client protocol: connect to ws://host:port/?room=<code>&id=<peer id>, send
+// JSON messages shaped like src/call/signaling.ts SignalMessage. The server
+// sends 'peer-joined' and 'peer-left' (senderId = that peer).
 
 const MAX_PEERS_PER_ROOM = 2;
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const ROOM_CODE_PATTERN = /^[\w-]{1,32}$/;
+const PEER_ID_PATTERN = /^[\w-]{1,64}$/;
 export const CLOSE_CODE_INVALID_ROOM = 4000;
 export const CLOSE_CODE_ROOM_FULL = 4001;
 
@@ -24,6 +27,9 @@ const parseMessage = (text: string): RelayedMessage | null => {
   return { type, senderId };
 };
 
+// Only the server tells who is in the room; a peer cannot send these.
+const PRESENCE_TYPES = new Set(['peer-joined', 'peer-left']);
+
 const parseJson = (text: string): unknown => {
   try {
     return JSON.parse(text);
@@ -38,36 +44,52 @@ export const startSignalingServer = (port: number) => {
   const server = new WebSocketServer({ port, maxPayload: 64 * 1024 });
   const rooms = new Map<string, Set<WebSocket>>();
   const aliveSockets = new WeakSet<WebSocket>();
+  const peerIds = new WeakMap<WebSocket, string>();
+
+  const sendPresence = (
+    socket: WebSocket,
+    type: 'peer-joined' | 'peer-left',
+    peerId: string,
+  ) => {
+    if (socket.readyState === WebSocket.OPEN)
+      socket.send(JSON.stringify({ type, senderId: peerId }));
+  };
 
   server.on('connection', (socket, request) => {
     socket.on('error', console.error);
 
-    const roomCode =
-      new URL(request.url ?? '/', 'http://localhost').searchParams.get(
-        'room',
-      ) ?? '';
+    const params = new URL(request.url ?? '/', 'http://localhost').searchParams;
+    const roomCode = params.get('room') ?? '';
     if (!ROOM_CODE_PATTERN.test(roomCode))
       return socket.close(CLOSE_CODE_INVALID_ROOM, 'invalid room');
+    const peerId = params.get('id') ?? '';
+    if (!PEER_ID_PATTERN.test(peerId))
+      return socket.close(CLOSE_CODE_INVALID_ROOM, 'invalid id');
 
     const room = rooms.get(roomCode) ?? new Set<WebSocket>();
     if (room.size >= MAX_PEERS_PER_ROOM)
       return socket.close(CLOSE_CODE_ROOM_FULL, 'room full');
+
+    // The newcomer and everyone already there learn of each other.
+    for (const peer of room) {
+      sendPresence(peer, 'peer-joined', peerId);
+      const otherId = peerIds.get(peer);
+      if (otherId) sendPresence(socket, 'peer-joined', otherId);
+    }
     room.add(socket);
     rooms.set(roomCode, room);
+    peerIds.set(socket, peerId);
 
     aliveSockets.add(socket);
     socket.on('pong', () => aliveSockets.add(socket));
-
-    // First senderId a socket uses becomes its identity; others are ignored.
-    let senderId: string | null = null;
 
     socket.on('message', (data, isBinary) => {
       if (isBinary) return;
       const text = data.toString();
       const message = parseMessage(text);
       if (!message) return;
-      senderId ??= message.senderId;
-      if (message.senderId !== senderId) return;
+      if (message.senderId !== peerId) return;
+      if (PRESENCE_TYPES.has(message.type)) return;
 
       for (const peer of room) {
         if (peer !== socket && peer.readyState === WebSocket.OPEN)
@@ -75,15 +97,13 @@ export const startSignalingServer = (port: number) => {
       }
     });
 
-    // Tell the other peer even when the app crashed or the laptop slept,
-    // so it can tear down its RTCPeerConnection.
+    // Every way out closes the socket: leaving, closing the window, a crash,
+    // or (via the heartbeat) a laptop that slept. So this is the one place
+    // that tells the other peer.
     socket.on('close', () => {
       room.delete(socket);
       if (room.size === 0) rooms.delete(roomCode);
-      if (!senderId) return;
-      const leaveMessage = JSON.stringify({ type: 'leave', senderId });
-      for (const peer of room)
-        if (peer.readyState === WebSocket.OPEN) peer.send(leaveMessage);
+      for (const peer of room) sendPresence(peer, 'peer-left', peerId);
     });
   });
 
