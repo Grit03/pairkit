@@ -6,11 +6,8 @@ import {
   WifiOff,
   type LucideIcon,
 } from 'lucide-react';
-import type { ConnectionState, DisconnectReason } from '../../core/Room';
-import {
-  useConnectionState,
-  useDisconnectReason,
-} from '../hooks/useConnectionState';
+import type { DisconnectReason, JoinState } from '../../core/Room';
+import { useDisconnectReason, useJoinState } from '../hooks/useJoinState';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
 
 type StatusView = {
@@ -71,20 +68,20 @@ const MEDIA_CONNECTION_VIEWS = {
 } satisfies Record<RTCPeerConnectionState, StatusView | null>;
 
 type CallSnapshot = {
-  roomState: ConnectionState;
+  joinState: JoinState;
   disconnectReason: DisconnectReason | null;
   hasRemoteParticipant: boolean;
   mediaConnectionState: RTCPeerConnectionState | null;
 };
 
 const getStatusView = ({
-  roomState,
+  joinState,
   disconnectReason,
   hasRemoteParticipant,
   mediaConnectionState,
 }: CallSnapshot): StatusView | null => {
-  if (roomState === 'connecting') return CONNECTING_VIEW;
-  if (roomState === 'disconnected')
+  if (joinState === 'idle' || joinState === 'joining') return CONNECTING_VIEW;
+  if (joinState === 'left')
     return disconnectReason ? DISCONNECT_VIEWS[disconnectReason] : null;
   if (!hasRemoteParticipant) return WAITING_VIEW;
   return mediaConnectionState
@@ -94,12 +91,12 @@ const getStatusView = ({
 
 // What the connection is doing, shown in the middle of the call.
 export function ConnectionStatus() {
-  const roomState = useConnectionState();
+  const joinState = useJoinState();
   const disconnectReason = useDisconnectReason();
   const { remoteParticipant, connectionState } = useRemoteParticipant();
 
   const view = getStatusView({
-    roomState,
+    joinState,
     disconnectReason,
     hasRemoteParticipant: remoteParticipant !== null,
     mediaConnectionState: connectionState,

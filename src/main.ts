@@ -196,7 +196,7 @@ app.whenReady().then(() => {
 
   createWindow();
   // In development a second window opens so two peers can call each other on
-  // one machine over BroadcastChannel, without running the signaling server.
+  // one machine (still through the signaling server).
   if (!app.isPackaged) createWindow();
 
   app.on('activate', () => {
