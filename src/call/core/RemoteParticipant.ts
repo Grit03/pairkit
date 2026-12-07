@@ -1,15 +1,20 @@
-import type { PublishedTrack, TrackSource } from './LocalParticipant';
+import type { LocalParticipant, TrackSource } from './LocalParticipant';
 import { logDiagnostic, shortId } from './diagnostics';
 import { PeerConnection, type VideoSource } from './PeerConnection';
-import type { DeviceState, SignalPayload } from './signaling';
+import {
+  readPeerMessage,
+  type DeviceState,
+  type PeerMessage,
+  type PeerSignal,
+} from './signaling';
 
 type RemoteParticipantOptions = {
   identity: string;
-  localTracks: PublishedTrack[];
-  isLocalScreenSharing: boolean;
+  localParticipant: LocalParticipant;
   videoCodecs: RTCRtpCodec[];
   isPolite: boolean;
-  sendSignal: (payload: SignalPayload) => void;
+  // Over signaling, for negotiation while the data channel is not open.
+  sendSignal: (signal: PeerSignal) => void;
   onTracksChanged: () => void;
   onConnectionStateChanged: (state: RTCPeerConnectionState) => void;
 };
@@ -20,14 +25,14 @@ type ReceivedTrack = { track: MediaStreamTrack; streamId: string };
 export class RemoteParticipant {
   readonly identity: string;
   readonly #connection: PeerConnection;
-  readonly #sendSignal: (payload: SignalPayload) => void;
+  readonly #sendSignal: (signal: PeerSignal) => void;
   readonly #onTracksChanged: () => void;
   #receivedTracks: ReceivedTrack[] = [];
   // Learned from their 'screen-share' message; kept after they stop, so the
   // idle screen line is never mistaken for a camera.
   #screenStreamId: string | null = null;
   #isScreenSharing = false;
-  #isLocalScreenSharing: boolean;
+  readonly #local: LocalParticipant;
   // null until their first 'device-state' message.
   #deviceState: DeviceState | null = null;
   #stream: MediaStream | null = null;
@@ -37,8 +42,7 @@ export class RemoteParticipant {
 
   constructor({
     identity,
-    localTracks,
-    isLocalScreenSharing,
+    localParticipant,
     videoCodecs,
     isPolite,
     sendSignal,
@@ -48,12 +52,12 @@ export class RemoteParticipant {
     this.identity = identity;
     this.#sendSignal = sendSignal;
     this.#onTracksChanged = onTracksChanged;
-    this.#isLocalScreenSharing = isLocalScreenSharing;
+    this.#local = localParticipant;
     this.#connection = new PeerConnection({
-      localTracks,
+      localTracks: localParticipant.tracks,
       videoCodecs,
       isPolite,
-      sendSignal,
+      sendSignal: (signal) => this.#send(signal),
       onRemoteTrack: (track, streamId) => {
         logDiagnostic('remote track', {
           kind: track.kind,
@@ -69,17 +73,17 @@ export class RemoteParticipant {
       labelRemoteTrack: (trackId) => this.#labelTrack(trackId),
       onStateChange: (state) => {
         this.#connectionState = state;
-        // A fresh connection has not heard our size requests yet.
-        if (state === 'connected') {
-          for (const source of this.#displayedVideoHeights.keys())
-            this.#sendDisplayedVideoHeight(source);
-        }
         onConnectionStateChanged(state);
       },
     });
-    // Before the offer (sent after onnegotiationneeded, a task later) on the
-    // same ordered channel, so they know which incoming track is the screen.
-    if (isLocalScreenSharing) this.#sendScreenShareState();
+    const channel = this.#connection.dataChannel;
+    // Call state goes only over the channel: what they missed before it
+    // opened is sent in one go.
+    channel.onopen = () => this.#sendCallState();
+    channel.onmessage = ({ data }) => {
+      const message = readPeerMessage(data);
+      if (message) this.handleMessage(message);
+    };
   }
 
   // Their camera and microphone.
@@ -123,9 +127,9 @@ export class RemoteParticipant {
   // A camera, mic or screen we turned on mid-call.
   publishTrack(source: TrackSource, track: MediaStreamTrack) {
     this.#connection.setLocalTrack(source, track);
-    if (source !== 'screen_share') return;
-    this.#isLocalScreenSharing = true;
-    this.#sendScreenShareState();
+    // Before the renegotiation on the same ordered channel, so they know
+    // which incoming track is the screen.
+    if (source === 'screen_share') this.#sendScreenShareState();
   }
 
   // Same track, new settings: only the sending limits follow.
@@ -135,21 +139,20 @@ export class RemoteParticipant {
 
   unpublishTrack(source: TrackSource) {
     this.#connection.removeLocalTrack(source);
-    if (source !== 'screen_share') return;
-    this.#isLocalScreenSharing = false;
-    this.#sendScreenShareState();
+    if (source === 'screen_share') this.#sendScreenShareState();
   }
 
-  handleSignal(payload: SignalPayload) {
+  // From signaling (negotiation only) or the data channel.
+  handleMessage(payload: PeerMessage) {
     if (payload.type !== 'description' && payload.type !== 'candidate')
-      logDiagnostic('signal received', payload);
+      logDiagnostic('peer message received', payload);
     switch (payload.type) {
       case 'description':
       case 'candidate':
         return void this.#connection.receiveSignal(payload);
       case 'video-request':
         return this.#connection.limitOutgoingVideo(
-          payload.source ?? 'camera',
+          payload.source,
           payload.maxHeight,
         );
       case 'screen-share':
@@ -166,7 +169,36 @@ export class RemoteParticipant {
   }
 
   close() {
+    const channel = this.#connection.dataChannel;
+    channel.onopen = null;
+    channel.onmessage = null;
     this.#connection.close();
+  }
+
+  // Whether our camera and mic are on.
+  sendDeviceState() {
+    this.#send({
+      type: 'device-state',
+      isCameraEnabled: this.#local.isCameraEnabled,
+      isMicrophoneEnabled: this.#local.isMicrophoneEnabled,
+    });
+  }
+
+  #sendCallState() {
+    this.sendDeviceState();
+    this.#sendScreenShareState();
+    for (const source of this.#displayedVideoHeights.keys())
+      this.#sendDisplayedVideoHeight(source);
+  }
+
+  // Negotiation falls back to signaling while the channel is not open; the
+  // rest waits for #sendCallState.
+  #send(message: PeerMessage) {
+    const channel = this.#connection.dataChannel;
+    if (channel.readyState === 'open')
+      return channel.send(JSON.stringify(message));
+    if (message.type === 'description' || message.type === 'candidate')
+      this.#sendSignal(message);
   }
 
   // Rebuilt only when the set of tracks changes, so React re-attaches a
@@ -206,16 +238,15 @@ export class RemoteParticipant {
   }
 
   #sendScreenShareState() {
-    this.#sendSignal({
+    this.#send({
       type: 'screen-share',
       streamId: this.#connection.screenStreamId,
-      isSharing: this.#isLocalScreenSharing,
+      isSharing: this.#local.isScreenShareEnabled,
     });
   }
 
   #sendDisplayedVideoHeight(source: VideoSource) {
-    if (this.#connectionState !== 'connected') return;
-    this.#sendSignal({
+    this.#send({
       type: 'video-request',
       maxHeight: this.#displayedVideoHeights.get(source) ?? null,
       source,

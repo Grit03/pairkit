@@ -6,16 +6,20 @@ export type DeviceState = {
   isMicrophoneEnabled: boolean;
 };
 
-// What the peers send each other (the server only relays it).
-export type SignalPayload =
+// Negotiation: signaling carries it until the data channel is open (the
+// first connection, or recovering one), the data channel after that.
+export type PeerSignal =
   | { type: 'description'; description: RTCSessionDescriptionInit }
-  | { type: 'candidate'; candidate: RTCIceCandidateInit | null }
+  | { type: 'candidate'; candidate: RTCIceCandidateInit | null };
+
+// What the peers send each other over the data channel.
+export type PeerMessage =
+  | PeerSignal
   // "Show me at most this tall" (null = no limit), sent by the viewer.
-  // No source means the camera (what older builds sent).
   | {
       type: 'video-request';
       maxHeight: number | null;
-      source?: 'camera' | 'screen_share';
+      source: 'camera' | 'screen_share';
     }
   // Sent by the sharer. streamId is the msid that marks the screen track,
   // so the viewer can tell it from the camera.
@@ -28,8 +32,8 @@ export type SignalPayload =
 // left. Only the server sends these.
 export type PresenceEvent = { type: 'peer-joined' } | { type: 'peer-left' };
 
-export type OutgoingSignal = SignalPayload & { senderId: string };
-export type SignalMessage = (SignalPayload | PresenceEvent) & {
+export type OutgoingSignal = PeerSignal & { senderId: string };
+export type SignalMessage = (PeerSignal | PresenceEvent) & {
   senderId: string;
 };
 
@@ -52,23 +56,25 @@ const isSessionDescription = (value: unknown) =>
   Object.hasOwn(SDP_TYPES, value.type) &&
   (value.sdp === undefined || typeof value.sdp === 'string');
 
-// Fields per message type. An unknown type is not ours.
-const hasPayloadFields = (message: UnknownRecord) => {
+const isPeerSignal = (message: UnknownRecord): message is PeerSignal => {
   switch (message.type) {
-    case 'peer-joined':
-    case 'peer-left':
-      return true;
     case 'description':
       return isSessionDescription(message.description);
     case 'candidate':
       return message.candidate === null || isRecord(message.candidate);
+    default:
+      return false;
+  }
+};
+
+// Fields per message type. An unknown type is not ours.
+const isPeerMessage = (message: UnknownRecord): message is PeerMessage => {
+  switch (message.type) {
     case 'video-request': {
       const { maxHeight, source } = message;
       return (
         (maxHeight === null || typeof maxHeight === 'number') &&
-        (source === undefined ||
-          source === 'camera' ||
-          source === 'screen_share')
+        (source === 'camera' || source === 'screen_share')
       );
     }
     case 'screen-share':
@@ -82,7 +88,7 @@ const hasPayloadFields = (message: UnknownRecord) => {
         typeof message.isMicrophoneEnabled === 'boolean'
       );
     default:
-      return false;
+      return isPeerSignal(message);
   }
 };
 
@@ -91,7 +97,9 @@ const hasPayloadFields = (message: UnknownRecord) => {
 const isSignalMessage = (value: unknown): value is SignalMessage =>
   isRecord(value) &&
   typeof value.senderId === 'string' &&
-  hasPayloadFields(value);
+  (value.type === 'peer-joined' ||
+    value.type === 'peer-left' ||
+    isPeerSignal(value));
 
 const parseJson = (text: string): unknown => {
   try {
@@ -99,6 +107,15 @@ const parseJson = (text: string): unknown => {
   } catch {
     return undefined;
   }
+};
+
+// A data channel message, or undefined (logged) when it is not ours.
+export const readPeerMessage = (data: unknown): PeerMessage | undefined => {
+  const message = typeof data === 'string' ? parseJson(data) : undefined;
+  if (isRecord(message) && isPeerMessage(message)) return message;
+  logDiagnostic('peer message dropped', {
+    type: isRecord(message) ? String(message.type) : typeof data,
+  });
 };
 
 // Dropped messages are logged so a sent report shows why a signal had no
