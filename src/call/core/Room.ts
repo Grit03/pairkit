@@ -144,10 +144,10 @@ export class Room extends Emitter<RoomEventCallbacks> {
     if (this.#disconnectReason === 'client-initiated') return;
     this.#disconnectReason = reason;
     logDiagnostic('room', { event: 'left', reason });
-    // Closing is the goodbye: the server tells the other person ('peer-left').
+    // 'bye' goes over the data channel before signaling closes.
+    this.#removeRemoteParticipant();
     this.#signaling?.close();
     this.#signaling = null;
-    this.#removeRemoteParticipant();
     this.localParticipant.unpublishTracks();
     this.emit(RoomEvent.Disconnected, reason);
   }
@@ -182,6 +182,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
       isPolite,
       sendSignal: (payload) => this.#send(payload),
       onTracksChanged: () => this.emit(RoomEvent.TrackSubscribed, participant),
+      onLeft: () => this.#removeRemoteParticipant(),
       onConnectionStateChanged: (state) =>
         this.emit(RoomEvent.MediaConnectionStateChanged, state, participant),
     });

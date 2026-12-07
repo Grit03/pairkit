@@ -28,7 +28,9 @@ export type PeerMessage =
   // Always the whole state. Camera off and mute only disable the track (it
   // keeps sending black frames and silence), and a stopped screen keeps its
   // line, so the receiver cannot tell any of it from the media.
-  | ({ type: 'device-state' } & DeviceState);
+  | ({ type: 'device-state' } & DeviceState)
+  // They ended the call on purpose.
+  | { type: 'bye' };
 
 // What the server tells about the room: senderId is the peer who joined or
 // left. Only the server sends these.
@@ -86,6 +88,8 @@ const isPeerMessage = (message: UnknownRecord): message is PeerMessage => {
         typeof message.screenStreamId === 'string' &&
         typeof message.isScreenSharing === 'boolean'
       );
+    case 'bye':
+      return true;
     default:
       return isPeerSignal(message);
   }

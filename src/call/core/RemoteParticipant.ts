@@ -16,10 +16,15 @@ type RemoteParticipantOptions = {
   // Over signaling, for negotiation while the data channel is not open.
   sendSignal: (signal: PeerSignal) => void;
   onTracksChanged: () => void;
+  // They said 'bye': the call is over on their side.
+  onLeft: () => void;
   onConnectionStateChanged: (state: RTCPeerConnectionState) => void;
 };
 
 type ReceivedTrack = { track: MediaStreamTrack; streamId: string };
+
+// How long we wait for them to close after our 'bye' before closing anyway.
+const BYE_TIMEOUT_MS = 500;
 
 // The other person in the 1:1 call and the media connection to them.
 export class RemoteParticipant {
@@ -27,6 +32,7 @@ export class RemoteParticipant {
   readonly #connection: PeerConnection;
   readonly #sendSignal: (signal: PeerSignal) => void;
   readonly #onTracksChanged: () => void;
+  readonly #onLeft: () => void;
   #receivedTracks: ReceivedTrack[] = [];
   readonly #local: LocalParticipant;
   // null until their first 'device-state' message. Its screenStreamId is
@@ -36,6 +42,8 @@ export class RemoteParticipant {
   #stream: MediaStream | null = null;
   #screenShareStream: MediaStream | null = null;
   #connectionState: RTCPeerConnectionState = 'new';
+  // They said 'bye': nothing to tell them or wait for when we close.
+  #hasLeft = false;
   readonly #displayedVideoHeights = new Map<VideoSource, number | null>();
 
   constructor({
@@ -45,11 +53,13 @@ export class RemoteParticipant {
     isPolite,
     sendSignal,
     onTracksChanged,
+    onLeft,
     onConnectionStateChanged,
   }: RemoteParticipantOptions) {
     this.identity = identity;
     this.#sendSignal = sendSignal;
     this.#onTracksChanged = onTracksChanged;
+    this.#onLeft = onLeft;
     this.#local = localParticipant;
     this.#connection = new PeerConnection({
       localTracks: localParticipant.tracks,
@@ -162,14 +172,26 @@ export class RemoteParticipant {
         // change what is shown even when no track moved.
         this.#updateStreams();
         return this.#onTracksChanged();
+      case 'bye':
+        this.#hasLeft = true;
+        return this.#onLeft();
     }
   }
 
+  // Says 'bye' first when the channel is open, so they leave the call at
+  // once instead of waiting to notice the connection is gone.
   close() {
     const channel = this.#connection.dataChannel;
     channel.onopen = null;
     channel.onmessage = null;
-    this.#connection.close();
+    if (this.#hasLeft || channel.readyState !== 'open')
+      return this.#connection.close();
+    this.#send({ type: 'bye' });
+    // Closing the connection right away can drop 'bye' while it is still
+    // queued. They close theirs once it arrives, which closes our channel.
+    const closeConnection = () => this.#connection.close();
+    channel.onclose = closeConnection;
+    setTimeout(closeConnection, BYE_TIMEOUT_MS);
   }
 
   // Whether our camera, mic and screen share are on.
