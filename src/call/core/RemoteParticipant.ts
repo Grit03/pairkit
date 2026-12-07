@@ -107,6 +107,11 @@ export class RemoteParticipant {
     return this.#connectionState;
   }
 
+  // Their first 'device-state' arrived: what we show for them is right.
+  get hasDeviceState() {
+    return this.#deviceState !== null;
+  }
+
   // Adaptive stream: tell them how tall we actually show
   // each of their videos so they never send more pixels than we can display.
   setDisplayedVideoHeight(source: VideoSource, height: number | null) {

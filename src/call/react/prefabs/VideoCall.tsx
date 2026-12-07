@@ -17,6 +17,7 @@ import { RemoteScreenShareAudio } from '../components/RemoteScreenShareAudio';
 import { ScreenShareLayout } from '../components/ScreenShareLayout';
 import { ScreenShareToggle } from '../components/ScreenShareToggle';
 import { TrackToggle } from '../components/TrackToggle';
+import { useCallStatus } from '../hooks/useCallStatus';
 import { useFocusLayout } from '../hooks/useFocusLayout';
 import { useIdle } from '../hooks/useIdle';
 import { useLocalParticipant } from '../hooks/useLocalParticipant';
@@ -31,7 +32,8 @@ const HIDE_CONTROLS_AFTER_MS = 3000;
 export function VideoCall() {
   const { isMini, toggleMini } = useMiniWindow();
   const { viewMode, toggleViewMode } = useViewMode();
-  const { connectionState, screenShareStream } = useRemoteParticipant();
+  const { screenShareStream } = useRemoteParticipant();
+  const status = useCallStatus();
   const { isScreenShareEnabled } = useLocalParticipant();
   const sharing = {
     hasTheirScreen: screenShareStream !== null,
@@ -42,7 +44,7 @@ export function VideoCall() {
   const callRef = useRef<HTMLDivElement>(null);
   const isIdle = useIdle(callRef, HIDE_CONTROLS_AFTER_MS);
   // Only tuck the controls away while the call is actually up.
-  const hidesChrome = isIdle && connectionState === 'connected';
+  const hidesChrome = isIdle && status === 'inCall';
   const layout = getCallLayout(sharing, viewMode);
   const isSplit = viewMode === 'split';
 

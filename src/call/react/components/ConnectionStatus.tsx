@@ -6,9 +6,8 @@ import {
   WifiOff,
   type LucideIcon,
 } from 'lucide-react';
-import { RoomEvent } from '../../core/Room';
-import { getCallStatus, type CallStatus } from '../../core/getCallStatus';
-import { useRoomState } from '../hooks/internal/useRoomState';
+import type { CallStatus } from '../../core/getCallStatus';
+import { useCallStatus } from '../hooks/useCallStatus';
 
 type StatusView = {
   icon: LucideIcon;
@@ -58,17 +57,9 @@ const STATUS_VIEWS: Record<CallStatus, StatusView | null> = {
   closed: null,
 };
 
-const STATUS_EVENTS = [
-  RoomEvent.SignalingOpened,
-  RoomEvent.ParticipantConnected,
-  RoomEvent.ParticipantDisconnected,
-  RoomEvent.MediaConnectionStateChanged,
-  RoomEvent.Disconnected,
-] as const;
-
 // What the connection is doing, shown in the middle of the call.
 export function ConnectionStatus() {
-  const status = useRoomState(STATUS_EVENTS, getCallStatus);
+  const status = useCallStatus();
   const view = STATUS_VIEWS[status];
   if (!view) return null;
 

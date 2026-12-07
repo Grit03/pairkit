@@ -11,8 +11,17 @@ const MEDIA_CALL_STATUS = {
 
 export const getCallStatus = (room: Room) => {
   if (room.disconnectReason) return room.disconnectReason;
-  if (room.remoteParticipant)
-    return MEDIA_CALL_STATUS[room.remoteParticipant.connectionState];
+  const participant = room.remoteParticipant;
+  if (participant) {
+    // Media is up but their state is not in yet: still connecting, so no
+    // tile shows a guess of their camera or screen.
+    if (
+      participant.connectionState === 'connected' &&
+      !participant.hasDeviceState
+    )
+      return 'connecting';
+    return MEDIA_CALL_STATUS[participant.connectionState];
+  }
   return room.isSignalingOpen ? 'waiting' : 'connecting';
 };
 
