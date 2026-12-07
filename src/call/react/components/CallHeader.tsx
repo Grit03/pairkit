@@ -2,6 +2,7 @@ import { Check, Copy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DiagnosticsMenu } from '../../../ui/DiagnosticsMenu';
 import { useToast } from '../../../ui/toast';
+import { useCallStatus } from '../hooks/useCallStatus';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
 import { useScreenShareToggle } from '../hooks/useScreenShareToggle';
 import { useRoomContext } from '../RoomContext';
@@ -56,16 +57,16 @@ function RoomCodeBadge() {
   );
 }
 
-// Counts up from the moment the media connection first comes up.
+// Counts up from the moment the call is first up.
 function CallTimer() {
   const { connectionState } = useRemoteParticipant();
-  const isConnected = connectionState === 'connected';
+  const isInCall = useCallStatus() === 'inCall';
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   // Adjust state during render instead of in an effect.
   // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
-  if (isConnected && startedAt === null) setStartedAt(Date.now());
+  if (isInCall && startedAt === null) setStartedAt(Date.now());
   // They left: the next person starts a new call from 00:00.
   if (connectionState === null && startedAt !== null) setStartedAt(null);
 
@@ -78,7 +79,7 @@ function CallTimer() {
   if (startedAt === null) return null;
   const elapsedSeconds = Math.max(0, Math.floor((now - startedAt) / 1000));
   return (
-    <span className="call-timer" data-unstable={!isConnected}>
+    <span className="call-timer" data-unstable={!isInCall}>
       <span className="call-timer-dot" aria-hidden />
       {formatDuration(elapsedSeconds)}
     </span>
