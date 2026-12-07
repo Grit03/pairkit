@@ -1,9 +1,13 @@
 import { logDiagnostic } from './diagnostics';
 
-// Whether our camera and mic are on, as the other person should show it.
+// What the other person should show for us: whether our camera and mic are
+// on and whether we share our screen. screenStreamId is the msid that marks
+// our screen tracks, so they can tell the screen from the camera.
 export type DeviceState = {
   isCameraEnabled: boolean;
   isMicrophoneEnabled: boolean;
+  screenStreamId: string;
+  isScreenSharing: boolean;
 };
 
 // Negotiation: signaling carries it until the data channel is open (the
@@ -21,11 +25,9 @@ export type PeerMessage =
       maxHeight: number | null;
       source: 'camera' | 'screen_share';
     }
-  // Sent by the sharer. streamId is the msid that marks the screen track,
-  // so the viewer can tell it from the camera.
-  | { type: 'screen-share'; streamId: string; isSharing: boolean }
-  // Camera off and mute only disable the track (it keeps sending black
-  // frames and silence), so the receiver cannot tell from the media.
+  // Always the whole state. Camera off and mute only disable the track (it
+  // keeps sending black frames and silence), and a stopped screen keeps its
+  // line, so the receiver cannot tell any of it from the media.
   | ({ type: 'device-state' } & DeviceState);
 
 // What the server tells about the room: senderId is the peer who joined or
@@ -77,15 +79,12 @@ const isPeerMessage = (message: UnknownRecord): message is PeerMessage => {
         (source === 'camera' || source === 'screen_share')
       );
     }
-    case 'screen-share':
-      return (
-        typeof message.streamId === 'string' &&
-        typeof message.isSharing === 'boolean'
-      );
     case 'device-state':
       return (
         typeof message.isCameraEnabled === 'boolean' &&
-        typeof message.isMicrophoneEnabled === 'boolean'
+        typeof message.isMicrophoneEnabled === 'boolean' &&
+        typeof message.screenStreamId === 'string' &&
+        typeof message.isScreenSharing === 'boolean'
       );
     default:
       return isPeerSignal(message);

@@ -172,7 +172,7 @@ export class PeerConnection {
   }
 
   // Sends nothing on that line but keeps it, so sharing again needs no new
-  // negotiation. The other side learns it stopped through signaling.
+  // negotiation. The other side learns it stopped through 'device-state'.
   removeLocalTrack(source: TrackSource) {
     this.#senders.get(source)?.replaceTrack(null).catch(console.error);
   }
