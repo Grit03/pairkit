@@ -28,12 +28,10 @@ export class RemoteParticipant {
   readonly #sendSignal: (signal: PeerSignal) => void;
   readonly #onTracksChanged: () => void;
   #receivedTracks: ReceivedTrack[] = [];
-  // Learned from their 'screen-share' message; kept after they stop, so the
-  // idle screen line is never mistaken for a camera.
-  #screenStreamId: string | null = null;
-  #isScreenSharing = false;
   readonly #local: LocalParticipant;
-  // null until their first 'device-state' message.
+  // null until their first 'device-state' message. Its screenStreamId is
+  // kept after they stop sharing, so the idle screen line is never mistaken
+  // for a camera.
   #deviceState: DeviceState | null = null;
   #stream: MediaStream | null = null;
   #screenShareStream: MediaStream | null = null;
@@ -129,7 +127,7 @@ export class RemoteParticipant {
     this.#connection.setLocalTrack(source, track);
     // Before the renegotiation on the same ordered channel, so they know
     // which incoming track is the screen.
-    if (source === 'screen_share') this.#sendScreenShareState();
+    if (source === 'screen_share') this.sendDeviceState();
   }
 
   // Same track, new settings: only the sending limits follow.
@@ -139,7 +137,7 @@ export class RemoteParticipant {
 
   unpublishTrack(source: TrackSource) {
     this.#connection.removeLocalTrack(source);
-    if (source === 'screen_share') this.#sendScreenShareState();
+    if (source === 'screen_share') this.sendDeviceState();
   }
 
   // From signaling (negotiation only) or the data channel.
@@ -155,15 +153,16 @@ export class RemoteParticipant {
           payload.source,
           payload.maxHeight,
         );
-      case 'screen-share':
-        this.#screenStreamId = payload.streamId;
-        this.#isScreenSharing = payload.isSharing;
-        return this.#updateStreams();
       case 'device-state':
         this.#deviceState = {
           isCameraEnabled: payload.isCameraEnabled,
           isMicrophoneEnabled: payload.isMicrophoneEnabled,
+          screenStreamId: payload.screenStreamId,
+          isScreenSharing: payload.isScreenSharing,
         };
+        // The screen may have started or stopped; the camera and mic flags
+        // change what is shown even when no track moved.
+        this.#updateStreams();
         return this.#onTracksChanged();
     }
   }
@@ -175,18 +174,19 @@ export class RemoteParticipant {
     this.#connection.close();
   }
 
-  // Whether our camera and mic are on.
+  // Whether our camera, mic and screen share are on.
   sendDeviceState() {
     this.#send({
       type: 'device-state',
       isCameraEnabled: this.#local.isCameraEnabled,
       isMicrophoneEnabled: this.#local.isMicrophoneEnabled,
+      screenStreamId: this.#connection.screenStreamId,
+      isScreenSharing: this.#local.isScreenShareEnabled,
     });
   }
 
   #sendCallState() {
     this.sendDeviceState();
-    this.#sendScreenShareState();
     for (const source of this.#displayedVideoHeights.keys())
       this.#sendDisplayedVideoHeight(source);
   }
@@ -204,10 +204,11 @@ export class RemoteParticipant {
   // Rebuilt only when the set of tracks changes, so React re-attaches a
   // <video> only when there is something new to show.
   #updateStreams() {
+    const screenStreamId = this.#deviceState?.screenStreamId ?? null;
     const { deviceTracks, screenTrack, screenAudioTracks } = sortReceivedTracks(
       this.#receivedTracks,
-      this.#isScreenSharing ? this.#screenStreamId : null,
-      this.#screenStreamId,
+      this.#deviceState?.isScreenSharing ? screenStreamId : null,
+      screenStreamId,
     );
     const screenTracks = screenTrack ? [screenTrack, ...screenAudioTracks] : [];
     const isDeviceChanged = !hasSameTracks(this.#stream, deviceTracks);
@@ -223,7 +224,7 @@ export class RemoteParticipant {
       logDiagnostic('remote shown', {
         camera: deviceTracks.map(describeTrack),
         screen: screenTracks.map(describeTrack),
-        screenStream: this.#screenStreamId && shortId(this.#screenStreamId),
+        screenStream: screenStreamId && shortId(screenStreamId),
       });
       this.#onTracksChanged();
     }
@@ -235,14 +236,6 @@ export class RemoteParticipant {
     if (isIn(this.#stream)) return 'camera/mic';
     if (isIn(this.#screenShareStream)) return 'screen';
     return 'not shown';
-  }
-
-  #sendScreenShareState() {
-    this.#send({
-      type: 'screen-share',
-      streamId: this.#connection.screenStreamId,
-      isSharing: this.#local.isScreenShareEnabled,
-    });
   }
 
   #sendDisplayedVideoHeight(source: VideoSource) {
