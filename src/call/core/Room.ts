@@ -14,12 +14,6 @@ import {
   type SignalPayload,
 } from './signaling';
 
-// Whether we are in the room (not whether the other person is: see
-// remoteParticipant). idle: not asked to join yet. joining: until the server
-// is reached. joined: the server knows we are here. left: for good (see
-// disconnectReason); a Room is single use.
-export type JoinState = 'idle' | 'joining' | 'joined' | 'left';
-
 export type DisconnectReason =
   | 'client-initiated'
   | 'room-full'
@@ -28,7 +22,7 @@ export type DisconnectReason =
 // What a Room tells its listeners about. MediaConnectionStateChanged is the
 // state of the direct (P2P) media link, apart from signaling.
 export const RoomEvent = {
-  JoinStateChanged: 'joinStateChanged',
+  SignalingOpened: 'signalingOpened',
   Disconnected: 'disconnected',
   ParticipantConnected: 'participantConnected',
   ParticipantDisconnected: 'participantDisconnected',
@@ -44,7 +38,7 @@ export const RoomEvent = {
 export type RoomEventName = (typeof RoomEvent)[keyof typeof RoomEvent];
 
 type RoomEventCallbacks = {
-  [RoomEvent.JoinStateChanged]: (state: JoinState) => void;
+  [RoomEvent.SignalingOpened]: () => void;
   [RoomEvent.Disconnected]: (reason: DisconnectReason) => void;
   [RoomEvent.ParticipantConnected]: (participant: RemoteParticipant) => void;
   [RoomEvent.ParticipantDisconnected]: (participant: RemoteParticipant) => void;
@@ -88,7 +82,6 @@ export class Room extends Emitter<RoomEventCallbacks> {
     },
   });
   #remoteParticipant: RemoteParticipant | null = null;
-  #state: JoinState = 'idle';
   #disconnectReason: DisconnectReason | null = null;
   #signaling: SignalingChannel | null = null;
   #name = '';
@@ -98,8 +91,8 @@ export class Room extends Emitter<RoomEventCallbacks> {
     return this.#name;
   }
 
-  get state() {
-    return this.#state;
+  get isSignalingOpen() {
+    return this.#signaling?.isOpen ?? false;
   }
 
   get disconnectReason() {
@@ -112,7 +105,6 @@ export class Room extends Emitter<RoomEventCallbacks> {
 
   async connect(roomCode: string) {
     this.#name = roomCode;
-    this.#setState('joining');
     // Camera and mic are not needed to join: they start off and are published
     // when the user turns them on (see LocalParticipant.publishTrack).
     const videoCodecs = await getPreferredVideoCodecs().catch(
@@ -127,14 +119,13 @@ export class Room extends Emitter<RoomEventCallbacks> {
       room: roomCode,
       codecs: [...new Set(videoCodecs.map(({ mimeType }) => mimeType))],
     });
-    const hasLeftMeanwhile = this.#state === 'left';
-    if (hasLeftMeanwhile) return;
+    if (this.#disconnectReason) return;
 
     // The server tells us who is in the room ('peer-joined'), so there is
     // nothing to announce ourselves.
     this.#signaling = createSignaling(roomCode, this.localParticipant.identity);
     this.#signaling.subscribe({
-      onOpen: () => this.#setState('joined'),
+      onOpen: () => this.emit(RoomEvent.SignalingOpened),
       onMessage: (message) => this.#handleSignal(message, videoCodecs),
       onClose: (reason) => {
         if (reason === 'room-full') return this.#disconnect('room-full');
@@ -150,14 +141,13 @@ export class Room extends Emitter<RoomEventCallbacks> {
 
   #disconnect(reason: DisconnectReason) {
     if (this.#disconnectReason === 'client-initiated') return;
+    this.#disconnectReason = reason;
     logDiagnostic('room', { event: 'left', reason });
     // Closing is the goodbye: the server tells the other person ('peer-left').
     this.#signaling?.close();
     this.#signaling = null;
     this.#removeRemoteParticipant();
     this.localParticipant.unpublishTracks();
-    this.#disconnectReason = reason;
-    this.#setState('left');
     this.emit(RoomEvent.Disconnected, reason);
   }
 
@@ -218,11 +208,6 @@ export class Room extends Emitter<RoomEventCallbacks> {
       isCameraEnabled: this.localParticipant.isCameraEnabled,
       isMicrophoneEnabled: this.localParticipant.isMicrophoneEnabled,
     });
-  }
-
-  #setState(state: JoinState) {
-    this.#state = state;
-    this.emit(RoomEvent.JoinStateChanged, state);
   }
 
   #send(payload: SignalPayload) {

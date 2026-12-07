@@ -6,9 +6,9 @@ import {
   WifiOff,
   type LucideIcon,
 } from 'lucide-react';
-import type { DisconnectReason, JoinState } from '../../core/Room';
-import { useDisconnectReason, useJoinState } from '../hooks/useJoinState';
-import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
+import { RoomEvent } from '../../core/Room';
+import { getCallStatus, type CallStatus } from '../../core/getCallStatus';
+import { useRoomState } from '../hooks/internal/useRoomState';
 
 type StatusView = {
   icon: LucideIcon;
@@ -17,21 +17,13 @@ type StatusView = {
   tone: 'progress' | 'idle' | 'error';
 };
 
-const CONNECTING_VIEW = {
-  icon: LoaderCircle,
-  title: '연결 중',
-  tone: 'progress',
-} satisfies StatusView;
-
-const WAITING_VIEW = {
-  icon: UserRound,
-  title: '상대를 기다리는 중',
-  description: '위의 방 코드를 복사해 상대에게 보내 주세요.',
-  tone: 'idle',
-} satisfies StatusView;
-
-// Leaving on purpose shows nothing: the app goes back to the lobby.
-const DISCONNECT_VIEWS = {
+const STATUS_VIEWS: Record<CallStatus, StatusView | null> = {
+  waiting: {
+    icon: UserRound,
+    title: '상대를 기다리는 중',
+    description: '위의 방 코드를 복사해 상대에게 보내 주세요.',
+    tone: 'idle',
+  },
   'client-initiated': null,
   'room-full': {
     icon: UsersRound,
@@ -45,14 +37,13 @@ const DISCONNECT_VIEWS = {
     description: '네트워크 상태를 확인한 뒤 다시 들어와 주세요.',
     tone: 'error',
   },
-} satisfies Record<DisconnectReason, StatusView | null>;
-
-// Connected shows the call itself; closed only happens on the way out.
-const MEDIA_CONNECTION_VIEWS = {
-  new: CONNECTING_VIEW,
-  connecting: CONNECTING_VIEW,
-  connected: null,
-  disconnected: {
+  connecting: {
+    icon: LoaderCircle,
+    title: '연결 중',
+    tone: 'progress',
+  },
+  inCall: null,
+  reconnecting: {
     icon: WifiOff,
     title: '연결이 불안정해요',
     description: '다시 연결하는 중이에요.',
@@ -65,42 +56,20 @@ const MEDIA_CONNECTION_VIEWS = {
     tone: 'error',
   },
   closed: null,
-} satisfies Record<RTCPeerConnectionState, StatusView | null>;
-
-type CallSnapshot = {
-  joinState: JoinState;
-  disconnectReason: DisconnectReason | null;
-  hasRemoteParticipant: boolean;
-  mediaConnectionState: RTCPeerConnectionState | null;
 };
 
-const getStatusView = ({
-  joinState,
-  disconnectReason,
-  hasRemoteParticipant,
-  mediaConnectionState,
-}: CallSnapshot): StatusView | null => {
-  if (joinState === 'idle' || joinState === 'joining') return CONNECTING_VIEW;
-  if (joinState === 'left')
-    return disconnectReason ? DISCONNECT_VIEWS[disconnectReason] : null;
-  if (!hasRemoteParticipant) return WAITING_VIEW;
-  return mediaConnectionState
-    ? MEDIA_CONNECTION_VIEWS[mediaConnectionState]
-    : null;
-};
+const STATUS_EVENTS = [
+  RoomEvent.SignalingOpened,
+  RoomEvent.ParticipantConnected,
+  RoomEvent.ParticipantDisconnected,
+  RoomEvent.MediaConnectionStateChanged,
+  RoomEvent.Disconnected,
+] as const;
 
 // What the connection is doing, shown in the middle of the call.
 export function ConnectionStatus() {
-  const joinState = useJoinState();
-  const disconnectReason = useDisconnectReason();
-  const { remoteParticipant, connectionState } = useRemoteParticipant();
-
-  const view = getStatusView({
-    joinState,
-    disconnectReason,
-    hasRemoteParticipant: remoteParticipant !== null,
-    mediaConnectionState: connectionState,
-  });
+  const status = useRoomState(STATUS_EVENTS, getCallStatus);
+  const view = STATUS_VIEWS[status];
   if (!view) return null;
 
   const Icon = view.icon;
