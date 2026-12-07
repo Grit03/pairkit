@@ -124,6 +124,7 @@ export type SignalingCallbacks = {
 };
 
 export type SignalingChannel = {
+  readonly isOpen: boolean;
   send: (message: OutgoingSignal) => void;
   subscribe: (callbacks: SignalingCallbacks) => void;
   close: () => void;
@@ -146,6 +147,9 @@ const createWebSocketSignaling = (
   const socket = new WebSocket(url);
 
   return {
+    get isOpen() {
+      return socket.readyState === WebSocket.OPEN;
+    },
     // Nothing is sent before the server says who is there, which comes only
     // after the socket opened.
     send: (message) => {
