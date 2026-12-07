@@ -9,9 +9,9 @@ import { getPreferredVideoCodecs } from './mediaQuality';
 import { RemoteParticipant } from './RemoteParticipant';
 import {
   createSignaling,
+  type PeerSignal,
   type SignalingChannel,
   type SignalMessage,
-  type SignalPayload,
 } from './signaling';
 
 export type DisconnectReason =
@@ -74,7 +74,8 @@ export class Room extends Emitter<RoomEventCallbacks> {
       this.emit(RoomEvent.LocalTrackUpdated, source);
     },
     onTrackMuteChanged: (source, isMuted) => {
-      if (!isScreenShareSource(source)) this.#sendDeviceState();
+      if (!isScreenShareSource(source))
+        this.#remoteParticipant?.sendDeviceState();
       this.emit(
         isMuted ? RoomEvent.TrackMuted : RoomEvent.TrackUnmuted,
         source,
@@ -161,7 +162,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
     const participant = this.#remoteParticipant;
     if (participant?.identity !== senderId) return;
     if (payload.type === 'peer-left') return this.#removeRemoteParticipant();
-    participant.handleSignal(payload);
+    participant.handleMessage(payload);
   }
 
   #handlePeerJoined(identity: string, videoCodecs: RTCRtpCodec[]) {
@@ -176,8 +177,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
     const isPolite = this.localParticipant.identity > identity;
     const participant: RemoteParticipant = new RemoteParticipant({
       identity,
-      localTracks: this.localParticipant.tracks,
-      isLocalScreenSharing: this.localParticipant.isScreenShareEnabled,
+      localParticipant: this.localParticipant,
       videoCodecs,
       isPolite,
       sendSignal: (payload) => this.#send(payload),
@@ -187,7 +187,6 @@ export class Room extends Emitter<RoomEventCallbacks> {
     });
     this.#remoteParticipant = participant;
     logDiagnostic('room', { event: 'peer joined', polite: isPolite });
-    this.#sendDeviceState();
     this.emit(RoomEvent.ParticipantConnected, participant);
   }
 
@@ -200,17 +199,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
     this.emit(RoomEvent.ParticipantDisconnected, participant);
   }
 
-  // Tells the other person whether our camera and mic are on.
-  #sendDeviceState() {
-    if (!this.#remoteParticipant) return;
-    this.#send({
-      type: 'device-state',
-      isCameraEnabled: this.localParticipant.isCameraEnabled,
-      isMicrophoneEnabled: this.localParticipant.isMicrophoneEnabled,
-    });
-  }
-
-  #send(payload: SignalPayload) {
+  #send(payload: PeerSignal) {
     this.#signaling?.send({
       ...payload,
       senderId: this.localParticipant.identity,

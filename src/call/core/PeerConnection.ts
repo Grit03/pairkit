@@ -6,7 +6,7 @@ import {
 import { startStatsSampler } from './callStats';
 import { logDiagnostic, shortId } from './diagnostics';
 import { applySenderLimits, preferVideoCodecs } from './mediaQuality';
-import type { SignalPayload } from './signaling';
+import type { PeerSignal } from './signaling';
 
 // STUN finds the public address (direct P2P). TURN relays media when P2P is
 // blocked (symmetric NAT, strict firewalls), so it is added only when configured.
@@ -28,11 +28,6 @@ const ICE_SERVERS: RTCIceServer[] = [
     : []),
 ];
 
-export type PeerSignal = Extract<
-  SignalPayload,
-  { type: 'description' | 'candidate' }
->;
-
 export type VideoSource = Extract<TrackSource, 'camera' | 'screen_share'>;
 
 type PeerConnectionOptions = {
@@ -53,6 +48,7 @@ type PeerConnectionOptions = {
 // https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Perfect_negotiation
 export class PeerConnection {
   readonly #connection = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  readonly dataChannel: RTCDataChannel;
   readonly #isPolite: boolean;
   readonly #sendSignal: (signal: PeerSignal) => void;
   readonly #videoCodecs: RTCRtpCodec[];
@@ -117,7 +113,10 @@ export class PeerConnection {
     // Both sides open the same pre-agreed channel, so the connection comes up
     // (and negotiation starts) even while neither camera nor mic is on.
     // https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/createDataChannel#negotiated
-    connection.createDataChannel('pairkit', { negotiated: true, id: 0 });
+    this.dataChannel = connection.createDataChannel('pairkit', {
+      negotiated: true,
+      id: 0,
+    });
     for (const { source, track } of localTracks)
       this.setLocalTrack(source, track);
   }
