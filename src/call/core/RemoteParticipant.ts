@@ -95,19 +95,12 @@ export class RemoteParticipant {
     return this.#screenShareStream;
   }
 
-  // Until they tell us, a camera that sends video counts as on.
   get isCameraEnabled() {
-    return (
-      this.#deviceState?.isCameraEnabled ??
-      (this.#stream?.getVideoTracks().length ?? 0) > 0
-    );
+    return this.#deviceState?.isCameraEnabled ?? false;
   }
 
   get isMicrophoneEnabled() {
-    return (
-      this.#deviceState?.isMicrophoneEnabled ??
-      (this.#stream?.getAudioTracks().length ?? 0) > 0
-    );
+    return this.#deviceState?.isMicrophoneEnabled ?? false;
   }
 
   get connectionState() {
@@ -203,11 +196,14 @@ export class RemoteParticipant {
 
   // Rebuilt only when the set of tracks changes, so React re-attaches a
   // <video> only when there is something new to show.
+  // Nothing is sorted before their first 'device-state': until then a screen
+  // they already share cannot be told from their camera.
   #updateStreams() {
-    const screenStreamId = this.#deviceState?.screenStreamId ?? null;
+    if (!this.#deviceState) return;
+    const { screenStreamId, isScreenSharing } = this.#deviceState;
     const { deviceTracks, screenTrack, screenAudioTracks } = sortReceivedTracks(
       this.#receivedTracks,
-      this.#deviceState?.isScreenSharing ? screenStreamId : null,
+      isScreenSharing ? screenStreamId : null,
       screenStreamId,
     );
     const screenTracks = screenTrack ? [screenTrack, ...screenAudioTracks] : [];
@@ -224,7 +220,7 @@ export class RemoteParticipant {
       logDiagnostic('remote shown', {
         camera: deviceTracks.map(describeTrack),
         screen: screenTracks.map(describeTrack),
-        screenStream: screenStreamId && shortId(screenStreamId),
+        screenStream: shortId(screenStreamId),
       });
       this.#onTracksChanged();
     }
@@ -270,7 +266,7 @@ const toStream = (tracks: MediaStreamTrack[]) =>
 const sortReceivedTracks = (
   received: ReceivedTrack[],
   sharingStreamId: string | null,
-  knownScreenStreamId: string | null,
+  knownScreenStreamId: string,
 ) => {
   const deviceTracks = received.filter(
     ({ streamId }) => streamId !== knownScreenStreamId,
