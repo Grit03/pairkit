@@ -134,8 +134,11 @@ export class Room extends Emitter<RoomEventCallbacks> {
       onMessage: (message) => this.#handleSignal(message, videoCodecs),
       onClose: (reason) => {
         if (reason === 'room-full') return this.#disconnect('room-full');
-        // An established call keeps going: media is P2P, not via the server.
-        if (!this.#remoteParticipant) this.#disconnect('signaling-lost');
+        // Reconnecting gave up. Until the media connection first comes up,
+        // negotiation needs signaling, so the call can never start. After
+        // that it goes on over the media connection.
+        if (!this.#remoteParticipant?.hasConnected)
+          this.#disconnect('signaling-lost');
       },
     });
   }
@@ -188,7 +191,14 @@ export class Room extends Emitter<RoomEventCallbacks> {
   }
 
   #handlePeerJoined(identity: string, videoCodecs: RTCRtpCodec[]) {
-    if (identity === this.#remoteParticipant?.identity) return;
+    // Their socket (or ours) reconnected: the call goes on, and from now on
+    // their socket closing is news again. A connection that failed while
+    // they were away starts over, as it does on their side.
+    const participant = this.#remoteParticipant;
+    if (identity === participant?.identity) {
+      this.#isPeerSocketClosed = false;
+      if (participant.connectionState !== 'failed') return;
+    }
     // 1:1 only. The server lets someone new in once the other person's socket
     // closes, but our call with them may still be up: then the newcomer is
     // turned away. Otherwise they replace whoever we were trying to reach.

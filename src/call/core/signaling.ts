@@ -144,9 +144,11 @@ const deliverSignal = (
 export type SignalingCloseReason = 'room-full' | 'disconnected';
 
 export type SignalingCallbacks = {
-  // The server can now relay and will tell who is in the room.
+  // The server can now relay and will tell who is in the room. Called again
+  // after each reconnect.
   onOpen: () => void;
   onMessage: (message: SignalMessage) => void;
+  // For good: the first connection failed, or reconnecting gave up.
   onClose: (reason: SignalingCloseReason) => void;
 };
 
@@ -158,54 +160,98 @@ export type SignalingChannel = {
 };
 
 // Must match server/index.ts.
+const CLOSE_CODE_INVALID_ROOM = 4000;
 const CLOSE_CODE_ROOM_FULL = 4001;
 
-// https://developer.mozilla.org/en-US/docs/Web/API/WebSocket
-// No auto-reconnect: a dropped socket only matters before the peers connect
-// (media is P2P), and then the user rejoins.
-const createWebSocketSignaling = (
-  serverUrl: string,
-  roomCode: string,
-  peerId: string,
-): SignalingChannel => {
-  const url = new URL(serverUrl);
-  url.searchParams.set('room', roomCode);
-  url.searchParams.set('id', peerId);
-  const socket = new WebSocket(url);
+// Waits before each reconnect attempt: about half a minute in all, the
+// server's heartbeat interval, before giving up.
+const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 8000, 8000];
 
-  return {
-    get isOpen() {
-      return socket.readyState === WebSocket.OPEN;
-    },
-    // Nothing is sent before the server says who is there, which comes only
-    // after the socket opened.
-    send: (message) => {
-      if (socket.readyState === WebSocket.OPEN)
-        socket.send(JSON.stringify(message));
-    },
-    subscribe: ({ onOpen, onMessage, onClose }) => {
-      socket.onopen = onOpen;
-      socket.onmessage = (event: MessageEvent<string>) => {
-        const message = parseJson(event.data);
-        if (message === undefined)
-          logDiagnostic('signal dropped', { reason: 'invalid json' });
-        else deliverSignal(message, onMessage);
-      };
-      socket.onclose = (event) =>
-        onClose(
-          event.code === CLOSE_CODE_ROOM_FULL ? 'room-full' : 'disconnected',
-        );
-    },
-    close: () => {
-      socket.onclose = null;
-      socket.close();
-    },
-  };
-};
+// https://developer.mozilla.org/en-US/docs/Web/API/WebSocket
+// A socket that drops after it was open reconnects with the same peer id:
+// the server gives it the old socket's place and both Rooms keep the same
+// RemoteParticipant, so a call on the media connection is untouched.
+// Nothing is sent while the socket is down.
+class WebSocketSignaling implements SignalingChannel {
+  readonly #url: URL;
+  #socket: WebSocket;
+  #callbacks: SignalingCallbacks | null = null;
+  #hasOpened = false;
+  #retries = 0;
+  #retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(url: URL) {
+    this.#url = url;
+    this.#socket = this.#open();
+  }
+
+  get isOpen() {
+    return this.#socket.readyState === WebSocket.OPEN;
+  }
+
+  send(message: OutgoingSignal) {
+    if (this.isOpen) this.#socket.send(JSON.stringify(message));
+  }
+
+  subscribe(callbacks: SignalingCallbacks) {
+    this.#callbacks = callbacks;
+  }
+
+  close() {
+    clearTimeout(this.#retryTimer);
+    this.#socket.onclose = null;
+    this.#socket.close();
+  }
+
+  #open() {
+    const socket = new WebSocket(this.#url);
+    socket.onopen = () => {
+      if (this.#hasOpened) logDiagnostic('signaling', { event: 'reconnected' });
+      this.#hasOpened = true;
+      this.#retries = 0;
+      this.#callbacks?.onOpen();
+    };
+    socket.onmessage = (event: MessageEvent<string>) => {
+      const message = parseJson(event.data);
+      if (message === undefined)
+        logDiagnostic('signal dropped', { reason: 'invalid json' });
+      else if (this.#callbacks)
+        deliverSignal(message, this.#callbacks.onMessage);
+    };
+    socket.onclose = ({ code }) => this.#handleClose(code);
+    return socket;
+  }
+
+  // Joining is the user's to retry. Once in, a full room means someone took
+  // our place while we were away: they are turned away if our call is up,
+  // so it is worth trying again.
+  #handleClose(code: number) {
+    const delay = RECONNECT_DELAYS_MS[this.#retries];
+    if (!this.#hasOpened || code === CLOSE_CODE_INVALID_ROOM || !delay) {
+      logDiagnostic('signaling', { event: 'closed', code });
+      const isRoomFull = !this.#hasOpened && code === CLOSE_CODE_ROOM_FULL;
+      return this.#callbacks?.onClose(
+        isRoomFull ? 'room-full' : 'disconnected',
+      );
+    }
+    this.#retries += 1;
+    logDiagnostic('signaling', { event: 'reconnecting', code, delay });
+    this.#retryTimer = setTimeout(() => {
+      this.#socket = this.#open();
+    }, delay);
+  }
+}
 
 // Without a configured server: the one `npm run server` starts.
 const SIGNALING_URL =
   import.meta.env.VITE_SIGNALING_URL ?? 'ws://localhost:8787';
 
-export const createSignaling = (roomCode: string, peerId: string) =>
-  createWebSocketSignaling(SIGNALING_URL, roomCode, peerId);
+export const createSignaling = (
+  roomCode: string,
+  peerId: string,
+): SignalingChannel => {
+  const url = new URL(SIGNALING_URL);
+  url.searchParams.set('room', roomCode);
+  url.searchParams.set('id', peerId);
+  return new WebSocketSignaling(url);
+};

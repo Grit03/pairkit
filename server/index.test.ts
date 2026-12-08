@@ -74,6 +74,44 @@ test('tells peers who joins and leaves, relays within a room, rejects a third pe
   server.close();
 });
 
+test('lets a peer reconnect in place of its old socket', async () => {
+  const { server, connect } = await startServer();
+  const alice = await connect('alice');
+  const bob = await connect('bob');
+  await tick();
+
+  // Bob's old socket still looks open, so without the swap the room is full.
+  const oldClosed = once(bob.socket, 'close');
+  const rejoined = await connect('bob');
+  await oldClosed;
+  await tick();
+
+  assert.deepEqual(rejoined.received, [
+    { type: 'peer-joined', senderId: 'alice' },
+  ]);
+  assert.deepEqual(
+    alice.received,
+    [
+      { type: 'peer-joined', senderId: 'bob' },
+      { type: 'peer-joined', senderId: 'bob' },
+    ],
+    'no peer-socket-closed for the replaced socket',
+  );
+
+  alice.socket.send(
+    JSON.stringify({ type: 'device-state', senderId: 'alice' }),
+  );
+  await tick();
+  assert.deepEqual(rejoined.received.at(-1), {
+    type: 'device-state',
+    senderId: 'alice',
+  });
+
+  alice.socket.close();
+  rejoined.socket.close();
+  server.close();
+});
+
 test('rejects a connection without an id', async () => {
   const { server, urlFor } = await startServer();
   const socket = new WebSocket(urlFor());
