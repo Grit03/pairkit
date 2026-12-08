@@ -39,7 +39,6 @@ export class RemoteParticipant {
   readonly #onTracksChanged: () => void;
   readonly #onLeft: () => void;
   readonly #onConnectionStateChanged: (state: RTCPeerConnectionState) => void;
-  readonly #isPolite: boolean;
   #receivedTracks: ReceivedTrack[] = [];
   readonly #local: LocalParticipant;
   // null until their first 'device-state' message. Its screenStreamId is
@@ -75,7 +74,6 @@ export class RemoteParticipant {
     this.#onTracksChanged = onTracksChanged;
     this.#onLeft = onLeft;
     this.#onConnectionStateChanged = onConnectionStateChanged;
-    this.#isPolite = isPolite;
     this.#local = localParticipant;
     this.#connection = new PeerConnection({
       localTracks: localParticipant.tracks,
@@ -260,9 +258,9 @@ export class RemoteParticipant {
     if (isNegotiation) this.#sendSignal(message);
   }
 
-  // The impolite side restarts ICE (only one side offers, so the offers never
-  // collide); the polite side answers. Both keep the same clock, since an
-  // offer that gets no answer leaves the state at 'failed' with no new event.
+  // Whichever side sees 'failed' restarts ICE: if both offer at once, perfect
+  // negotiation settles it. Counted on a clock, since an offer that gets no
+  // answer leaves the state at 'failed' with no new event.
   #restartIce() {
     if (this.#restartCount === MAX_ICE_RESTARTS) {
       this.#restartTimer = undefined;
@@ -271,7 +269,7 @@ export class RemoteParticipant {
       return this.#onConnectionStateChanged(this.#connectionState);
     }
     this.#restartCount += 1;
-    if (!this.#isPolite) this.#connection.restartIce();
+    this.#connection.restartIce();
     this.#restartTimer = setTimeout(
       () => this.#restartIce(),
       ICE_RESTART_INTERVAL_MS,
