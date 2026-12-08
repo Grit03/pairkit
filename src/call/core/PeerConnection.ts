@@ -179,10 +179,15 @@ export class PeerConnection {
 
   // New ICE credentials and candidates, so a path that changed (another
   // network, a new address) can be found. The offer it causes goes out
-  // through onnegotiationneeded.
+  // through onnegotiationneeded, which fires only once signaling is stable.
+  // An earlier offer that got no answer keeps it at 'have-local-offer', so
+  // the new offer is made here instead.
+  // https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-restartice
   restartIce() {
     logDiagnostic('connection', { event: 'restarting ice' });
     this.#connection.restartIce();
+    if (this.#connection.signalingState === 'have-local-offer')
+      void this.#offer();
   }
 
   close() {
