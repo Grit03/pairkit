@@ -191,13 +191,16 @@ export class Room extends Emitter<RoomEventCallbacks> {
   }
 
   #handlePeerJoined(identity: string, videoCodecs: RTCRtpCodec[]) {
-    // Their socket (or ours) reconnected: the call goes on, and from now on
-    // their socket closing is news again. A connection that failed while
-    // they were away starts over, as it does on their side.
+    // Their socket (or ours) reconnected: from now on their socket closing is
+    // news again. A call that came up goes on. One that never did starts
+    // over, as it does on their side: negotiation sent while a socket was
+    // down is lost. So does one that failed while they were away.
     const participant = this.#remoteParticipant;
     if (identity === participant?.identity) {
       this.#isPeerSocketClosed = false;
-      if (participant.connectionState !== 'failed') return;
+      const canGoOn =
+        participant.hasConnected && participant.connectionState !== 'failed';
+      if (canGoOn) return;
     }
     // 1:1 only. The server lets someone new in once the other person's socket
     // closes, but our call with them may still be up: then the newcomer is
