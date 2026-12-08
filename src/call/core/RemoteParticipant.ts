@@ -97,7 +97,8 @@ export class RemoteParticipant {
         const wasDown = this.#connectionState !== 'connected';
         this.#connectionState = state;
         if (state === 'connected') {
-          // Back after a drop: what went into the dead channel was lost.
+          // Back after a drop: what we sent meanwhile may or may not have
+          // arrived, so the call state goes again (it only overwrites).
           if (this.#hasConnected && wasDown) this.#sendCallState();
           this.#hasConnected = true;
           this.#stopRestarting();
