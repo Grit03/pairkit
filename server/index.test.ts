@@ -42,7 +42,9 @@ test('tells peers who joins and leaves, relays within a room, rejects a third pe
     JSON.stringify({ type: 'device-state', senderId: 'alice' }),
   );
   bob.socket.send(JSON.stringify({ type: 'device-state', senderId: 'alice' })); // spoof
-  bob.socket.send(JSON.stringify({ type: 'peer-left', senderId: 'bob' }));
+  bob.socket.send(
+    JSON.stringify({ type: 'peer-socket-closed', senderId: 'bob' }),
+  );
   bob.socket.send('not json');
   await tick();
   assert.deepEqual(bob.received.at(-1), {
@@ -63,7 +65,7 @@ test('tells peers who joins and leaves, relays within a room, rejects a third pe
   await tick();
   assert.deepEqual(
     bob.received.at(-1),
-    { type: 'peer-left', senderId: 'alice' },
+    { type: 'peer-socket-closed', senderId: 'alice' },
     'announced once, by the server',
   );
   assert.equal(bob.received.length, 3);
