@@ -38,8 +38,12 @@ export type PresenceEvent =
   | { type: 'peer-joined' }
   | { type: 'peer-socket-closed' };
 
-export type OutgoingSignal = PeerSignal & { senderId: string };
-export type SignalMessage = (PeerSignal | PresenceEvent) & {
+// Sent only through signaling, to someone who joined while our call is up:
+// they should leave instead of waiting for us.
+export type Busy = { type: 'busy' };
+
+export type OutgoingSignal = (PeerSignal | Busy) & { senderId: string };
+export type SignalMessage = (PeerSignal | Busy | PresenceEvent) & {
   senderId: string;
 };
 
@@ -104,6 +108,7 @@ const isSignalMessage = (value: unknown): value is SignalMessage =>
   typeof value.senderId === 'string' &&
   (value.type === 'peer-joined' ||
     value.type === 'peer-socket-closed' ||
+    value.type === 'busy' ||
     isPeerSignal(value));
 
 const parseJson = (text: string): unknown => {

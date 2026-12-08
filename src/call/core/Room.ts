@@ -9,6 +9,7 @@ import { getPreferredVideoCodecs } from './mediaQuality';
 import { RemoteParticipant } from './RemoteParticipant';
 import {
   createSignaling,
+  type Busy,
   type PeerSignal,
   type SignalingChannel,
   type SignalMessage,
@@ -173,6 +174,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
     if (participant?.identity !== senderId) return;
     if (payload.type === 'peer-socket-closed')
       return this.#handlePeerSocketClosed(participant);
+    if (payload.type === 'busy') return this.#disconnect('room-full');
     participant.handleMessage(payload);
   }
 
@@ -187,7 +189,11 @@ export class Room extends Emitter<RoomEventCallbacks> {
 
   #handlePeerJoined(identity: string, videoCodecs: RTCRtpCodec[]) {
     if (identity === this.#remoteParticipant?.identity) return;
-    // 1:1 only: a newcomer replaces the current participant.
+    // 1:1 only. The server lets someone new in once the other person's socket
+    // closes, but our call with them may still be up: then the newcomer is
+    // turned away. Otherwise they replace whoever we were trying to reach.
+    if (this.#remoteParticipant?.connectionState === 'connected')
+      return this.#send({ type: 'busy' });
     this.#removeRemoteParticipant();
     this.#addRemoteParticipant(identity, videoCodecs);
   }
@@ -226,7 +232,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
     this.emit(RoomEvent.ParticipantDisconnected, participant);
   }
 
-  #send(payload: PeerSignal) {
+  #send(payload: PeerSignal | Busy) {
     this.#signaling?.send({
       ...payload,
       senderId: this.localParticipant.identity,
