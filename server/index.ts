@@ -5,7 +5,8 @@ import WebSocket, { WebSocketServer } from 'ws';
 // directly (or via TURN).
 // Client protocol: connect to ws://host:port/?room=<code>&id=<peer id>, send
 // JSON messages shaped like src/call/signaling.ts SignalMessage. The server
-// sends 'peer-joined' and 'peer-socket-closed' (senderId = that peer). The
+// sends 'peer-joined' and 'peer-socket-closed' (senderId = that peer). A
+// socket with an id already in the room replaces that peer's old socket. The
 // server only sees sockets: a closed socket does not mean they left the call.
 
 const MAX_PEERS_PER_ROOM = 2;
@@ -46,6 +47,7 @@ export const startSignalingServer = (port: number) => {
   const rooms = new Map<string, Set<WebSocket>>();
   const aliveSockets = new WeakSet<WebSocket>();
   const peerIds = new WeakMap<WebSocket, string>();
+  const replacedSockets = new WeakSet<WebSocket>();
 
   const sendPresence = (
     socket: WebSocket,
@@ -68,6 +70,15 @@ export const startSignalingServer = (port: number) => {
       return socket.close(CLOSE_CODE_INVALID_ROOM, 'invalid id');
 
     const room = rooms.get(roomCode) ?? new Set<WebSocket>();
+    // The same peer coming back (a reconnect) takes its old socket's place.
+    // That socket can look open until the heartbeat, would fill the room, and
+    // closing it says nothing: the peer is right back.
+    for (const peer of room) {
+      if (peerIds.get(peer) !== peerId) continue;
+      room.delete(peer);
+      replacedSockets.add(peer);
+      peer.terminate();
+    }
     if (room.size >= MAX_PEERS_PER_ROOM)
       return socket.close(CLOSE_CODE_ROOM_FULL, 'room full');
 
@@ -102,6 +113,7 @@ export const startSignalingServer = (port: number) => {
     // heartbeat) a laptop that slept all close the socket, but so does a
     // peer whose call goes on without us. The peers decide what it means.
     socket.on('close', () => {
+      if (replacedSockets.has(socket)) return;
       room.delete(socket);
       if (room.size === 0) rooms.delete(roomCode);
       for (const peer of room) sendPresence(peer, 'peer-socket-closed', peerId);
