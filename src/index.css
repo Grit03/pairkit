@@ -608,9 +608,15 @@ input:focus-visible {
   background: #000;
   app-region: no-drag; /* double-click goes fullscreen instead of dragging */
 }
-/* A shared screen is often a bright document: dim it so the status reads. */
-.screen-stage:has(.call-status) .screen-video {
+/* Their video stops on the last frame that arrived, often a bright document
+   or face: dim it so the status reads over it. */
+.screen-stage:has(.call-status) .screen-video,
+.remote-tile:has(.call-status) .remote-video {
   opacity: 0.25;
+}
+/* The status takes the middle; the camera-off icon would sit under it. */
+.remote-tile:has(.call-status) .camera-placeholder svg {
+  visibility: hidden;
 }
 .screen-video {
   display: block;
