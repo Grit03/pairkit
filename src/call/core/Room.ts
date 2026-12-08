@@ -184,8 +184,11 @@ export class Room extends Emitter<RoomEventCallbacks> {
   // Before the media connection first comes up, signaling is all there is
   // between us, so their socket closing ends it. After that only 'bye' or a
   // failed connection does: their socket can close while the call goes on.
+  // A failed one cannot be restarted without their socket either.
   #handlePeerSocketClosed(participant: RemoteParticipant) {
-    if (!participant.hasConnected || participant.connectionState === 'failed')
+    const isDown =
+      participant.connectionState === 'failed' || participant.isRestarting;
+    if (!participant.hasConnected || isDown)
       return this.#removeRemoteParticipant();
     this.#isPeerSocketClosed = true;
   }

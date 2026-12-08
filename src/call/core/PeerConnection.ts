@@ -177,6 +177,14 @@ export class PeerConnection {
     this.#senders.get(source)?.replaceTrack(null).catch(console.error);
   }
 
+  // New ICE credentials and candidates, so a path that changed (another
+  // network, a new address) can be found. The offer it causes goes out
+  // through onnegotiationneeded.
+  restartIce() {
+    logDiagnostic('connection', { event: 'restarting ice' });
+    this.#connection.restartIce();
+  }
+
   close() {
     this.#stopStats();
     this.#connection.close();

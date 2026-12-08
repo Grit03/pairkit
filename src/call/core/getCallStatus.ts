@@ -13,6 +13,8 @@ export const getCallStatus = (room: Room) => {
   if (room.disconnectReason) return room.disconnectReason;
   const participant = room.remoteParticipant;
   if (participant) {
+    // Whatever the state while an ICE restart is under way, it is not over.
+    if (participant.isRestarting) return 'reconnecting';
     // Media is up but their state is not in yet: still connecting, so no
     // tile shows a guess of their camera or screen.
     if (
