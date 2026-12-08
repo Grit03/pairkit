@@ -36,6 +36,11 @@ export const useRemoteParticipant = () => {
     REMOTE_PARTICIPANT_EVENTS,
     (room) => room.remoteParticipant?.isMicrophoneEnabled ?? false,
   );
+  // Their first 'device-state' arrived: the two flags above are theirs.
+  const hasDeviceState = useRoomState(
+    REMOTE_PARTICIPANT_EVENTS,
+    (room) => room.remoteParticipant?.hasDeviceState ?? false,
+  );
 
   return {
     remoteParticipant,
@@ -44,5 +49,6 @@ export const useRemoteParticipant = () => {
     connectionState,
     isCameraEnabled,
     isMicrophoneEnabled,
+    hasDeviceState,
   };
 };

@@ -14,6 +14,8 @@ type StatusView = {
   title: string;
   description?: string;
   tone: 'progress' | 'idle' | 'error';
+  // Only a spinner turns: any other icon would look tilted mid-turn.
+  isSpinner?: boolean;
 };
 
 const STATUS_VIEWS: Record<CallStatus, StatusView | null> = {
@@ -40,6 +42,7 @@ const STATUS_VIEWS: Record<CallStatus, StatusView | null> = {
     icon: LoaderCircle,
     title: '연결 중',
     tone: 'progress',
+    isSpinner: true,
   },
   inCall: null,
   reconnecting: {
@@ -65,7 +68,12 @@ export function ConnectionStatus() {
 
   const Icon = view.icon;
   return (
-    <div className="call-status" data-tone={view.tone} role="status">
+    <div
+      className="call-status"
+      data-tone={view.tone}
+      data-spinner={view.isSpinner ?? false}
+      role="status"
+    >
       <div className="call-status-icon">
         <Icon aria-hidden />
       </div>

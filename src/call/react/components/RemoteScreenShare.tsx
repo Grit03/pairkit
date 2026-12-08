@@ -2,6 +2,7 @@ import { Maximize, Minimize, Monitor } from 'lucide-react';
 import { useRef, useSyncExternalStore } from 'react';
 import { useAdaptiveStream } from '../hooks/internal/useAdaptiveStream';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
+import { ConnectionStatus } from './ConnectionStatus';
 import { VideoTrack } from './VideoTrack';
 
 // Esc or the OS can leave fullscreen too, so read it from the document.
@@ -17,6 +18,8 @@ const getIsFullscreen = () => document.fullscreenElement !== null;
 // Their shared screen, shown whole (object-fit: contain): cropping a screen
 // cuts off text. Fullscreen gives it every pixel of the display, which is
 // what makes small type readable; adaptive stream then asks for more pixels.
+// The connection status shows here too: while their screen is on the stage,
+// their camera tile sits in the strip, where the status is hidden.
 export function RemoteScreenShare() {
   const { remoteParticipant, screenShareStream } = useRemoteParticipant();
   const stageRef = useRef<HTMLDivElement>(null);
@@ -54,6 +57,7 @@ export function RemoteScreenShare() {
         muted
         watchLabel="their screen"
       />
+      <ConnectionStatus />
       <button
         type="button"
         className="screen-stage-fullscreen"
