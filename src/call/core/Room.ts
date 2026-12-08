@@ -106,6 +106,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
 
   async connect(roomCode: string) {
     this.#name = roomCode;
+    window.addEventListener('beforeunload', this.#leaveOnUnload);
     // Camera and mic are not needed to join: they start off and are published
     // when the user turns them on (see LocalParticipant.publishTrack).
     const videoCodecs = await getPreferredVideoCodecs().catch(
@@ -140,9 +141,16 @@ export class Room extends Emitter<RoomEventCallbacks> {
     this.#disconnect('client-initiated');
   }
 
+  // Closing the window, quitting or reloading leaves the call like the end
+  // button does, so they get 'bye' instead of waiting for the connection to
+  // time out. 'beforeunload', not 'pagehide': when a window closes,
+  // 'bye' sent from 'pagehide' never reaches them.
+  #leaveOnUnload = () => this.disconnect();
+
   #disconnect(reason: DisconnectReason) {
     if (this.#disconnectReason === 'client-initiated') return;
     this.#disconnectReason = reason;
+    window.removeEventListener('beforeunload', this.#leaveOnUnload);
     logDiagnostic('room', { event: 'left', reason });
     // 'bye' goes over the data channel before signaling closes.
     this.#removeRemoteParticipant();
