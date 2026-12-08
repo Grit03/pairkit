@@ -821,7 +821,7 @@ input:focus-visible {
   width: 30px;
   height: 30px;
 }
-.call-status[data-tone='progress'] .call-status-icon svg {
+.call-status[data-spinner='true'] .call-status-icon svg {
   animation: spin 1s linear infinite;
 }
 .call-status[data-tone='idle'] .call-status-icon {
