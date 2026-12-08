@@ -42,6 +42,9 @@ export class RemoteParticipant {
   #stream: MediaStream | null = null;
   #screenShareStream: MediaStream | null = null;
   #connectionState: RTCPeerConnectionState = 'new';
+  // The media connection came up at least once. From then on the call no
+  // longer needs signaling.
+  #hasConnected = false;
   // They said 'bye': nothing to tell them or wait for when we close.
   #hasLeft = false;
   readonly #displayedVideoHeights = new Map<VideoSource, number | null>();
@@ -81,6 +84,7 @@ export class RemoteParticipant {
       labelRemoteTrack: (trackId) => this.#labelTrack(trackId),
       onStateChange: (state) => {
         this.#connectionState = state;
+        if (state === 'connected') this.#hasConnected = true;
         onConnectionStateChanged(state);
       },
     });
@@ -115,6 +119,10 @@ export class RemoteParticipant {
 
   get connectionState() {
     return this.#connectionState;
+  }
+
+  get hasConnected() {
+    return this.#hasConnected;
   }
 
   // Their first 'device-state' arrived: what we show for them is right.

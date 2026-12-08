@@ -83,6 +83,8 @@ export class Room extends Emitter<RoomEventCallbacks> {
     },
   });
   #remoteParticipant: RemoteParticipant | null = null;
+  // Their signaling socket closed while the call went on.
+  #isPeerSocketClosed = false;
   #disconnectReason: DisconnectReason | null = null;
   #signaling: SignalingChannel | null = null;
   #name = '';
@@ -170,8 +172,17 @@ export class Room extends Emitter<RoomEventCallbacks> {
     const participant = this.#remoteParticipant;
     if (participant?.identity !== senderId) return;
     if (payload.type === 'peer-socket-closed')
-      return this.#removeRemoteParticipant();
+      return this.#handlePeerSocketClosed(participant);
     participant.handleMessage(payload);
+  }
+
+  // Before the media connection first comes up, signaling is all there is
+  // between us, so their socket closing ends it. After that only 'bye' or a
+  // failed connection does: their socket can close while the call goes on.
+  #handlePeerSocketClosed(participant: RemoteParticipant) {
+    if (!participant.hasConnected || participant.connectionState === 'failed')
+      return this.#removeRemoteParticipant();
+    this.#isPeerSocketClosed = true;
   }
 
   #handlePeerJoined(identity: string, videoCodecs: RTCRtpCodec[]) {
@@ -192,10 +203,16 @@ export class Room extends Emitter<RoomEventCallbacks> {
       sendSignal: (payload) => this.#send(payload),
       onTracksChanged: () => this.emit(RoomEvent.TrackSubscribed, participant),
       onLeft: () => this.#removeRemoteParticipant(),
-      onConnectionStateChanged: (state) =>
-        this.emit(RoomEvent.MediaConnectionStateChanged, state, participant),
+      onConnectionStateChanged: (state) => {
+        this.emit(RoomEvent.MediaConnectionStateChanged, state, participant);
+        // Gone from both signaling and the connection: nothing brings the
+        // call back, so wait for someone new instead.
+        if (state === 'failed' && this.#isPeerSocketClosed)
+          this.#removeRemoteParticipant();
+      },
     });
     this.#remoteParticipant = participant;
+    this.#isPeerSocketClosed = false;
     logDiagnostic('room', { event: 'peer joined', polite: isPolite });
     this.emit(RoomEvent.ParticipantConnected, participant);
   }
