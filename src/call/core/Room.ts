@@ -134,8 +134,11 @@ export class Room extends Emitter<RoomEventCallbacks> {
       onMessage: (message) => this.#handleSignal(message, videoCodecs),
       onClose: (reason) => {
         if (reason === 'room-full') return this.#disconnect('room-full');
-        // Reconnecting gave up. A call keeps going on the media connection.
-        if (!this.#remoteParticipant) this.#disconnect('signaling-lost');
+        // Reconnecting gave up. Until the media connection first comes up,
+        // negotiation needs signaling, so the call can never start. After
+        // that it goes on over the media connection.
+        if (!this.#remoteParticipant?.hasConnected)
+          this.#disconnect('signaling-lost');
       },
     });
   }
