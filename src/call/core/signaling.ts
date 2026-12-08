@@ -32,9 +32,11 @@ export type PeerMessage =
   // They ended the call on purpose.
   | { type: 'bye' };
 
-// What the server tells about the room: senderId is the peer who joined or
-// left. Only the server sends these.
-export type PresenceEvent = { type: 'peer-joined' } | { type: 'peer-left' };
+// What the server tells about the room: senderId is the peer who joined, or
+// whose socket closed. Only the server sends these.
+export type PresenceEvent =
+  | { type: 'peer-joined' }
+  | { type: 'peer-socket-closed' };
 
 export type OutgoingSignal = PeerSignal & { senderId: string };
 export type SignalMessage = (PeerSignal | PresenceEvent) & {
@@ -101,7 +103,7 @@ const isSignalMessage = (value: unknown): value is SignalMessage =>
   isRecord(value) &&
   typeof value.senderId === 'string' &&
   (value.type === 'peer-joined' ||
-    value.type === 'peer-left' ||
+    value.type === 'peer-socket-closed' ||
     isPeerSignal(value));
 
 const parseJson = (text: string): unknown => {

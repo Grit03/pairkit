@@ -169,7 +169,8 @@ export class Room extends Emitter<RoomEventCallbacks> {
 
     const participant = this.#remoteParticipant;
     if (participant?.identity !== senderId) return;
-    if (payload.type === 'peer-left') return this.#removeRemoteParticipant();
+    if (payload.type === 'peer-socket-closed')
+      return this.#removeRemoteParticipant();
     participant.handleMessage(payload);
   }
 

@@ -5,7 +5,8 @@ import WebSocket, { WebSocketServer } from 'ws';
 // directly (or via TURN).
 // Client protocol: connect to ws://host:port/?room=<code>&id=<peer id>, send
 // JSON messages shaped like src/call/signaling.ts SignalMessage. The server
-// sends 'peer-joined' and 'peer-left' (senderId = that peer).
+// sends 'peer-joined' and 'peer-socket-closed' (senderId = that peer). The
+// server only sees sockets: a closed socket does not mean they left the call.
 
 const MAX_PEERS_PER_ROOM = 2;
 const HEARTBEAT_INTERVAL_MS = 30_000;
@@ -28,7 +29,7 @@ const parseMessage = (text: string): RelayedMessage | null => {
 };
 
 // Only the server tells who is in the room; a peer cannot send these.
-const PRESENCE_TYPES = new Set(['peer-joined', 'peer-left']);
+const PRESENCE_TYPES = new Set(['peer-joined', 'peer-socket-closed']);
 
 const parseJson = (text: string): unknown => {
   try {
@@ -48,7 +49,7 @@ export const startSignalingServer = (port: number) => {
 
   const sendPresence = (
     socket: WebSocket,
-    type: 'peer-joined' | 'peer-left',
+    type: 'peer-joined' | 'peer-socket-closed',
     peerId: string,
   ) => {
     if (socket.readyState === WebSocket.OPEN)
@@ -97,13 +98,13 @@ export const startSignalingServer = (port: number) => {
       }
     });
 
-    // Every way out closes the socket: leaving, closing the window, a crash,
-    // or (via the heartbeat) a laptop that slept. So this is the one place
-    // that tells the other peer.
+    // Leaving, closing the window, a crash, a lost network or (via the
+    // heartbeat) a laptop that slept all close the socket, but so does a
+    // peer whose call goes on without us. The peers decide what it means.
     socket.on('close', () => {
       room.delete(socket);
       if (room.size === 0) rooms.delete(roomCode);
-      for (const peer of room) sendPresence(peer, 'peer-left', peerId);
+      for (const peer of room) sendPresence(peer, 'peer-socket-closed', peerId);
     });
   });
 
