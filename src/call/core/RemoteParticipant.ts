@@ -83,8 +83,13 @@ export class RemoteParticipant {
       },
       labelRemoteTrack: (trackId) => this.#labelTrack(trackId),
       onStateChange: (state) => {
+        const wasDown = this.#connectionState !== 'connected';
         this.#connectionState = state;
-        if (state === 'connected') this.#hasConnected = true;
+        if (state === 'connected') {
+          // Back after a drop: what went into the dead channel was lost.
+          if (this.#hasConnected && wasDown) this.#sendCallState();
+          this.#hasConnected = true;
+        }
         onConnectionStateChanged(state);
       },
     });
@@ -219,14 +224,18 @@ export class RemoteParticipant {
       this.#sendDisplayedVideoHeight(source);
   }
 
-  // Negotiation falls back to signaling while the channel is not open; the
-  // rest waits for #sendCallState.
+  // Negotiation goes over signaling unless the connection is up: a channel
+  // on a dropped connection still reads 'open' for a while, but nothing it
+  // sends arrives. The rest waits for #sendCallState.
   #send(message: PeerMessage) {
     const channel = this.#connection.dataChannel;
-    if (channel.readyState === 'open')
-      return channel.send(JSON.stringify(message));
-    if (message.type === 'description' || message.type === 'candidate')
-      this.#sendSignal(message);
+    const isNegotiation =
+      message.type === 'description' || message.type === 'candidate';
+    const canUseChannel =
+      channel.readyState === 'open' &&
+      (!isNegotiation || this.#connection.isConnected);
+    if (canUseChannel) return channel.send(JSON.stringify(message));
+    if (isNegotiation) this.#sendSignal(message);
   }
 
   // Rebuilt only when the set of tracks changes, so React re-attaches a
