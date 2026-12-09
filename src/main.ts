@@ -181,6 +181,11 @@ ipcMain.on('open-media-settings', (event, source: unknown) => {
 });
 
 app.whenReady().then(() => {
+  // A packaged app takes its icon from the bundle (forge.config.mts); in
+  // development the Dock would show the default Electron icon.
+  if (!app.isPackaged && process.platform === 'darwin') {
+    app.dock?.setIcon(path.join(app.getAppPath(), 'assets/icon.png'));
+  }
   // Deny everything except camera/mic and clipboard writes (room code copy,
   // navigator.clipboard.writeText) for our own page. Electron approves all
   // permission requests when no handler is set.

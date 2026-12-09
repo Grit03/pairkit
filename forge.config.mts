@@ -11,6 +11,9 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    // No extension: the packager adds .icns on macOS and .ico on Windows.
+    // https://www.electronforge.io/guides/create-and-add-icons
+    icon: './assets/icon',
     // Re-sign after packaging edits Info.plist; macOS silently refuses the
     // camera prompt for an app whose signature no longer matches.
     // https://www.electronforge.io/guides/code-signing/code-signing-macos
@@ -53,12 +56,12 @@ const config: ForgeConfig = {
     // Windows installer (Setup.exe). Builds only on Windows or Linux with
     // mono and wine, so it runs in CI (.github/workflows/windows.yml).
     // https://www.electronforge.io/config/makers/squirrel.windows
-    new MakerSquirrel({}),
+    new MakerSquirrel({ setupIcon: './assets/icon.ico' }),
     // Has no platform dependencies, so a Windows zip also builds on macOS.
     // https://www.electronforge.io/config/makers/zip
     new MakerZIP({}, ['darwin', 'win32']),
-    new MakerRpm({}),
-    new MakerDeb({}),
+    new MakerRpm({ options: { icon: './assets/icon.png' } }),
+    new MakerDeb({ options: { icon: './assets/icon.png' } }),
   ],
   // `npm run release` uploads the made files to the GitHub Release tagged
   // v<version> (made by release-please), where the app's updater finds them.
