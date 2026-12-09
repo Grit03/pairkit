@@ -28,7 +28,10 @@ const config: ForgeConfig = {
     // distributing to users outside the team.
     // https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements
     osxSign: {
-      identity: 'PairKit Self-Signed',
+      identity:
+        process.env.PAIRKIT_MACOS_BUILD_CHECK === 'true'
+          ? '-'
+          : 'PairKit Self-Signed',
       identityValidation: false,
       optionsForFile: () => ({ hardenedRuntime: false }),
     },
