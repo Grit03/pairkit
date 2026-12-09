@@ -171,30 +171,61 @@ const describePath = (
   };
 };
 
+// A summary that says the same as the last one logged, only with other
+// numbers, is left out for up to this long: a steady call writes one line
+// every 30 s instead of every 5 s.
+const QUIET_INTERVAL_MS = 30_000;
+
+// What a summary says, without the numbers that move on every sample: each
+// count becomes whether it is above 0, so a stall (encoded 0, packets 0,
+// painted 0) or the first lost packet still counts as a change. Round trip
+// time and available bitrate are measurements, not events: left out.
+// selectedPairChanges stays as it is: it only grows when the path switches.
+const MEASUREMENT_KEYS = new Set(['rttMs', 'sendKbps']);
+const shapeOf = (summary: object) =>
+  JSON.stringify(summary, (key, value: unknown) => {
+    if (MEASUREMENT_KEYS.has(key)) return undefined;
+    if (typeof value !== 'number' || key === 'selectedPairChanges')
+      return value;
+    return value > 0;
+  });
+
 type Sample = { stats: RTCStatsReport; painting: PaintSnapshot };
 
-// Logs a summary every STATS_INTERVAL_MS, each one compared with the report
-// before it, until the returned function is called (or the connection is
-// closed, when getStats() starts to fail).
+// Samples every STATS_INTERVAL_MS, each one compared with the report before
+// it, and logs the summaries that changed (see QUIET_INTERVAL_MS), until the
+// returned function is called (or the connection is closed, when getStats()
+// starts to fail).
 export const startStatsSampler = (
   connection: RTCPeerConnection,
   labels: StatsLabels,
 ) => {
   const controller = new AbortController();
+  let loggedShape = '';
+  let loggedAt = -Infinity;
   const sampleAfter = (previous: Sample | null) =>
     setTimeout(async () => {
       const stats = await connection.getStats().catch(() => null);
       if (!stats || controller.signal.aborted) return;
       const painting = readPaintedFrames();
+      const summary = {
+        state: connection.connectionState,
+        ...summarizeStats(stats, previous?.stats ?? null, labels),
+        painted: summarizePainting(painting, previous?.painting ?? null),
+        // A hidden window paints nothing, on purpose.
+        visible: document.visibilityState === 'visible',
+      };
+      const shape = shapeOf(summary);
+      const now = performance.now();
       // Nothing to report before the first negotiation.
-      if (connection.connectionState !== 'new')
-        logDiagnostic('call stats', {
-          state: connection.connectionState,
-          ...summarizeStats(stats, previous?.stats ?? null, labels),
-          painted: summarizePainting(painting, previous?.painting ?? null),
-          // A hidden window paints nothing, on purpose.
-          visible: document.visibilityState === 'visible',
-        });
+      if (
+        connection.connectionState !== 'new' &&
+        (shape !== loggedShape || now - loggedAt >= QUIET_INTERVAL_MS)
+      ) {
+        logDiagnostic('call stats', summary);
+        loggedShape = shape;
+        loggedAt = now;
+      }
       sampleAfter({ stats, painting });
     }, STATS_INTERVAL_MS);
   sampleAfter(null);
