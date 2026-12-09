@@ -96,7 +96,16 @@ export class RemoteParticipant {
     const channel = this.#connection.dataChannel;
     // Call state goes only over the channel: what they missed before it
     // opened is sent in one go.
-    channel.onopen = () => this.#sendCallState();
+    channel.onopen = () => {
+      logDiagnostic('data channel', { event: 'opened' });
+      this.#sendCallState();
+    };
+    channel.onclose = () => logDiagnostic('data channel', { event: 'closed' });
+    channel.onerror = ({ error }) =>
+      logDiagnostic('data channel', {
+        event: 'error',
+        detail: error.errorDetail,
+      });
     channel.onmessage = ({ data }) => {
       const message = readPeerMessage(data);
       if (message) this.#handleMessage(message);
@@ -243,7 +252,12 @@ export class RemoteParticipant {
     const canUseChannel =
       channel.readyState === 'open' &&
       (!isNegotiation || this.#connection.isConnected);
-    if (canUseChannel) return channel.send(JSON.stringify(message));
+    if (canUseChannel) {
+      channel.send(JSON.stringify(message));
+      if (message.type === 'description')
+        logDiagnostic('data channel', { sent: message.description.type });
+      return;
+    }
     if (isNegotiation) this.#sendSignal(message);
   }
 
