@@ -165,9 +165,12 @@ export class RemoteParticipant {
     this.#connection.refreshSenderLimits(source);
   }
 
+  // The line stays, so turning it on again needs no renegotiation. The
+  // other side learns it stopped through 'device-state'.
   unpublishTrack(source: TrackSource) {
     this.#connection.removeLocalTrack(source);
-    if (source === 'screen_share') this.sendDeviceState();
+    if (source === 'screen_share' || source === 'camera')
+      this.sendDeviceState();
   }
 
   restartIce() {
