@@ -1,3 +1,5 @@
+<div align="center">
+
 <img src="assets/icon.png" width="88" alt="Sailus 아이콘">
 
 Sailus
@@ -13,6 +15,8 @@ Sailus
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?logo=webrtc&logoColor=white)
 
 **[설치 페이지](https://grit03.github.io/pairkit/) · [최신 릴리스](https://github.com/Grit03/pairkit/releases/latest)**
+
+</div>
 
 > 통화 기능은 [PairKit](#pairkit) 코어 위에 만들었습니다. 저장소 이름이 `pairkit`인 이유입니다.
 
