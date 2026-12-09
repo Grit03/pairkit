@@ -69,8 +69,10 @@ jobs:
     env:
       VITE_SIGNALING_URL: wss://pairkit-signaling.fly.dev
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      KEYCHAIN_PATH: ${{ runner.temp }}/signing.keychain-db
     steps:
+      - name: Set keychain path
+        run: echo "KEYCHAIN_PATH=$RUNNER_TEMP/signing.keychain-db" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v5
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
