@@ -8,6 +8,8 @@
       name="description"
       content="Sailus: 오픈소스 1:1 화상 통화 데스크톱 앱 설치 안내"
     />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
     <style>
       :root {
         color-scheme: dark;
@@ -71,12 +73,15 @@
         height: 56px;
       }
       .logo {
-        font-family: var(--mono);
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
         font-weight: 700;
+        letter-spacing: -0.01em;
         color: var(--text);
       }
-      .logo span {
-        color: var(--accent);
+      .logo:hover {
+        text-decoration: none;
       }
       .gh-link {
         display: inline-flex;
@@ -312,7 +317,10 @@
   <body>
     <header>
       <div class="wrap">
-        <a class="logo" href="#">Sailus</a>
+        <a class="logo" href="#">
+          <img src="favicon.svg" width="28" height="28" alt="" />
+          Sailus
+        </a>
         <a class="gh-link" href="https://github.com/Grit03/pairkit">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
             <path
@@ -406,8 +414,7 @@
             실행합니다.
             <div class="terminal">
               <div class="terminal-bar"><i></i><i></i><i></i></div>
-              <pre>
-xattr -dr com.apple.quarantine /Applications/Sailus.app</pre>
+              <pre>xattr -dr com.apple.quarantine /Applications/Sailus.app</pre>
             </div>
           </li>
           <li>
