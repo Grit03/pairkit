@@ -32,7 +32,7 @@ const config: ForgeConfig = {
     // https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements
     osxSign: {
       identity:
-        process.env.PAIRKIT_MACOS_BUILD_CHECK === 'true'
+        process.env.SAILUS_MACOS_BUILD_CHECK === 'true'
           ? '-'
           : 'PairKit Self-Signed',
       identityValidation: false,
