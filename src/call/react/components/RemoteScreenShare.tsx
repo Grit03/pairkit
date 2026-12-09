@@ -3,6 +3,7 @@ import { useRef, useSyncExternalStore } from 'react';
 import { useAdaptiveStream } from '../hooks/internal/useAdaptiveStream';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
 import { ConnectionStatus } from './ConnectionStatus';
+import { TileVolume } from './TileVolume';
 import { VideoTrack } from './VideoTrack';
 
 // Esc or the OS can leave fullscreen too, so read it from the document.
@@ -32,6 +33,8 @@ export function RemoteScreenShare() {
     ? '전체 화면 끝내기'
     : '전체 화면으로 보기';
   useAdaptiveStream(videoRef, remoteParticipant, 'screen_share');
+  // Their computer's sound comes only when they chose to share it.
+  const hasSound = (screenShareStream?.getAudioTracks().length ?? 0) > 0;
 
   const toggleFullscreen = () => {
     const request = isFullscreen
@@ -67,6 +70,7 @@ export function RemoteScreenShare() {
       >
         {isFullscreen ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
       </button>
+      {hasSound ? <TileVolume source="screenShare" /> : null}
       <span className="tile-label">
         <Monitor aria-hidden />
         상대방의 화면
