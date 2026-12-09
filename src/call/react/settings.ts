@@ -25,7 +25,7 @@ const writeSetting = (key: string, value: string) => {
   }
 };
 
-const CAMERA_DEVICE_KEY = 'pairkit:camera-device-id';
+const CAMERA_DEVICE_KEY = 'sailus:camera-device-id';
 
 export const loadCameraDeviceId = () =>
   readSetting(CAMERA_DEVICE_KEY) ?? undefined;
@@ -34,7 +34,7 @@ export const saveCameraDeviceId = (deviceId: string | undefined) => {
   if (deviceId) writeSetting(CAMERA_DEVICE_KEY, deviceId);
 };
 
-const ALWAYS_PREVIEW_KEY = 'pairkit:always-preview-camera';
+const ALWAYS_PREVIEW_KEY = 'sailus:always-preview-camera';
 
 // On by default: the preview is the point of the camera button.
 export const loadAlwaysPreviewCamera = () =>
@@ -43,7 +43,7 @@ export const loadAlwaysPreviewCamera = () =>
 export const saveAlwaysPreviewCamera = (alwaysPreview: boolean) =>
   writeSetting(ALWAYS_PREVIEW_KEY, String(alwaysPreview));
 
-const SCREEN_SHARE_MODE_KEY = 'pairkit:screen-share-mode';
+const SCREEN_SHARE_MODE_KEY = 'sailus:screen-share-mode';
 
 export const loadScreenShareMode = (): ScreenShareMode => {
   const saved = readSetting(SCREEN_SHARE_MODE_KEY);
@@ -53,7 +53,7 @@ export const loadScreenShareMode = (): ScreenShareMode => {
 export const saveScreenShareMode = (mode: ScreenShareMode) =>
   writeSetting(SCREEN_SHARE_MODE_KEY, mode);
 
-const SHARE_SYSTEM_AUDIO_KEY = 'pairkit:share-system-audio';
+const SHARE_SYSTEM_AUDIO_KEY = 'sailus:share-system-audio';
 
 // Off by default: sound is shared only when the user asks for it once.
 export const loadShareSystemAudio = () =>
@@ -62,7 +62,7 @@ export const loadShareSystemAudio = () =>
 export const saveShareSystemAudio = (shareSystemAudio: boolean) =>
   writeSetting(SHARE_SYSTEM_AUDIO_KEY, String(shareSystemAudio));
 
-const MIRROR_SELF_VIEW_KEY = 'pairkit:mirror-self-view';
+const MIRROR_SELF_VIEW_KEY = 'sailus:mirror-self-view';
 
 // On by default: seeing yourself like in a mirror feels natural.
 export const loadMirrorSelfView = () =>
@@ -71,7 +71,7 @@ export const loadMirrorSelfView = () =>
 export const saveMirrorSelfView = (mirrored: boolean) =>
   writeSetting(MIRROR_SELF_VIEW_KEY, String(mirrored));
 
-const VIEW_MODE_KEY = 'pairkit:view-mode';
+const VIEW_MODE_KEY = 'sailus:view-mode';
 
 // Spotlight by default: the other person fills the screen.
 export const loadViewMode = (): ViewMode => {

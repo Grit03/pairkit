@@ -22,7 +22,7 @@ function Lobby({ onJoin }: { onJoin: (roomCode: string) => void }) {
     <main className="lobby">
       <form className="lobby-card" onSubmit={handleSubmit}>
         <LogoMark className="lobby-logo" />
-        <h1>PairKit</h1>
+        <h1>Sailus</h1>
         <p>같은 방 코드를 입력한 사람과 1:1로 연결돼요.</p>
         <label className="lobby-field">
           <span>방 코드</span>

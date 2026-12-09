@@ -41,14 +41,14 @@ const config: ForgeConfig = {
     // macOS shows these strings in the camera/mic consent prompt.
     // https://www.electronjs.org/docs/latest/api/system-preferences#systempreferencesaskformediaaccessmediatype-macos
     extendInfo: {
-      NSCameraUsageDescription: 'PairKit uses the camera for video calls.',
+      NSCameraUsageDescription: 'Sailus uses the camera for video calls.',
       NSMicrophoneUsageDescription:
-        'PairKit uses the microphone for video calls.',
+        'Sailus uses the microphone for video calls.',
       // Required on macOS 14.2+ for system audio in a screen share (the
       // CoreAudio tap). Without it the audio track arrives already ended.
       // https://www.electronjs.org/docs/latest/api/desktop-capturer#macos-versions-142-or-higher
       NSAudioCaptureUsageDescription:
-        'PairKit shares your computer sound when you share your screen.',
+        'Sailus shares your computer sound when you share your screen.',
     },
   },
   rebuildConfig: {},
@@ -103,7 +103,7 @@ const config: ForgeConfig = {
       [FuseV1Options.RunAsNode]: false,
       // Off while builds are only ad-hoc signed: on macOS this fuse needs the
       // Keychain, which re-prompts for every new signature and blocks all of
-      // the app's networking until answered. PairKit stores no cookies.
+      // the app's networking until answered. Sailus stores no cookies.
       // Turn back on together with Developer ID signing.
       // https://www.electronjs.org/docs/latest/tutorial/fuses#cookieencryption
       [FuseV1Options.EnableCookieEncryption]: false,

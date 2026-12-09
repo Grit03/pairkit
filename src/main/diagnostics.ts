@@ -17,8 +17,8 @@ import { createFloodGate } from './floodGate';
 // app's own events and everything the call window prints to its console.
 // When a call goes wrong, the user copies the report (or opens the folder)
 // and sends it over a messenger: no server, no DevTools needed.
-// File: ~/Library/Logs/PairKit/main.log (macOS),
-// %APPDATA%\PairKit\logs\main.log (Windows).
+// File: ~/Library/Logs/Sailus/main.log (macOS),
+// %APPDATA%\Sailus\logs\main.log (Windows).
 // https://github.com/megahertz/electron-log
 
 // When the file passes this, it is renamed to main.old.log and a new one
@@ -110,7 +110,7 @@ const buildReport = async () => {
     (error: unknown) => `(로그를 읽지 못했어요: ${String(error)})`,
   );
   return [
-    'PairKit 진단 정보',
+    'Sailus 진단 정보',
     `만든 시각: ${new Date().toISOString()}`,
     `로그 파일: ${path}`,
     JSON.stringify(await describeEnvironment(), null, 2),
