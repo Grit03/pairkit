@@ -24,6 +24,8 @@ export type DisconnectReason =
 
 // Includes the socket reconnect backoff (31s) and time to negotiate ICE.
 const CALL_RECOVERY_TIMEOUT_MS = 60_000;
+// A socket on the previous network can stay OPEN without delivering the probe.
+const RESTART_PROBE_TIMEOUT_MS = 4_000;
 
 // What a Room tells its listeners about. MediaConnectionStateChanged is the
 // state of the direct (P2P) media link, apart from signaling.
@@ -90,6 +92,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
   });
   #remoteParticipant: RemoteParticipant | null = null;
   #awaitingRestartReply = false;
+  #probeTimer: ReturnType<typeof setTimeout> | undefined;
   #recoveryTimer: ReturnType<typeof setTimeout> | undefined;
   #disconnectReason: DisconnectReason | null = null;
   #signaling: SignalingChannel | null = null;
@@ -119,6 +122,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
   async connect(roomCode: string) {
     this.#name = roomCode;
     window.addEventListener('beforeunload', this.#leaveOnUnload);
+    window.addEventListener('online', this.#handleOnline);
     // Camera and mic are not needed to join: they start off and are published
     // when the user turns them on (see LocalParticipant.publishTrack).
     const videoCodecs = await getPreferredVideoCodecs().catch(
@@ -139,7 +143,10 @@ export class Room extends Emitter<RoomEventCallbacks> {
     // nothing to announce ourselves.
     this.#signaling = createSignaling(roomCode, this.localParticipant.identity);
     this.#signaling.subscribe({
-      onOpen: () => this.emit(RoomEvent.SignalingOpened),
+      onOpen: () => {
+        this.#cancelProbe();
+        this.emit(RoomEvent.SignalingOpened);
+      },
       onMessage: (message) => this.#handleSignal(message, videoCodecs),
       onClose: (reason) => {
         if (reason === 'room-full') return this.#disconnect('room-full');
@@ -163,10 +170,20 @@ export class Room extends Emitter<RoomEventCallbacks> {
   // 'bye' sent from 'pagehide' never reaches them.
   #leaveOnUnload = () => this.disconnect();
 
+  #handleOnline = () => {
+    const participant = this.#remoteParticipant;
+    if (
+      participant?.hasConnected &&
+      participant.connectionState !== 'connected'
+    )
+      this.#reconnectSignaling();
+  };
+
   #disconnect(reason: DisconnectReason) {
     if (this.#disconnectReason === 'client-initiated') return;
     this.#disconnectReason = reason;
     window.removeEventListener('beforeunload', this.#leaveOnUnload);
+    window.removeEventListener('online', this.#handleOnline);
     logDiagnostic('room', { event: 'left', reason });
     // 'bye' goes over the data channel before signaling closes.
     this.#removeRemoteParticipant();
@@ -192,7 +209,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
       return this.#send({ type: 'ice-restart-ready' });
     if (payload.type === 'ice-restart-ready') {
       if (!this.#awaitingRestartReply || !this.isSignalingOpen) return;
-      this.#awaitingRestartReply = false;
+      this.#cancelProbe();
       return participant.restartIce();
     }
     if (payload.type === 'busy') return this.#disconnect('room-full');
@@ -251,7 +268,18 @@ export class Room extends Emitter<RoomEventCallbacks> {
       () => this.#disconnect('network-lost'),
       CALL_RECOVERY_TIMEOUT_MS,
     );
+    // Wi-Fi to hotspot can leave the browser online throughout. Try a fresh
+    // socket once if signaling still hasn't reached the peer on the new route.
+    this.#probeTimer = setTimeout(
+      () => this.#reconnectSignaling(),
+      RESTART_PROBE_TIMEOUT_MS,
+    );
     this.#probeForRestart();
+  }
+
+  #reconnectSignaling() {
+    this.#cancelProbe();
+    this.#signaling?.reconnect();
   }
 
   #probeForRestart() {
@@ -259,8 +287,13 @@ export class Room extends Emitter<RoomEventCallbacks> {
     if (this.#awaitingRestartReply) this.#send({ type: 'ice-restart-probe' });
   }
 
-  #clearRecovery() {
+  #cancelProbe() {
     this.#awaitingRestartReply = false;
+    clearTimeout(this.#probeTimer);
+  }
+
+  #clearRecovery() {
+    this.#cancelProbe();
     clearTimeout(this.#recoveryTimer);
     this.#recoveryTimer = undefined;
   }

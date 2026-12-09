@@ -171,6 +171,7 @@ export type SignalingChannel = {
   readonly isOpen: boolean;
   send: (message: OutgoingSignal) => void;
   subscribe: (callbacks: SignalingCallbacks) => void;
+  reconnect: () => void;
   close: () => void;
 };
 
@@ -212,8 +213,16 @@ class WebSocketSignaling implements SignalingChannel {
     this.#callbacks = callbacks;
   }
 
+  reconnect() {
+    this.close();
+    logDiagnostic('signaling', { event: 'reopening after network change' });
+    this.#socket = this.#open();
+  }
+
   close() {
     clearTimeout(this.#retryTimer);
+    this.#socket.onopen = null;
+    this.#socket.onmessage = null;
     this.#socket.onclose = null;
     this.#socket.close();
   }
