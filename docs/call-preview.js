@@ -137,7 +137,9 @@ const STYLE = `
     right: 16px; bottom: 64px;
     width: var(--mini-width); height: calc(var(--mini-width) * 9 / 16);
     box-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+    cursor: grab; touch-action: none; user-select: none;
   }
+  .call[data-dragging='true'] { cursor: grabbing; transition: none; }
   .call-header {
     position: relative; flex: none; display: flex; align-items: center;
     justify-content: space-between; gap: 12px; height: 45px; padding: 0 12px;
@@ -336,6 +338,8 @@ class SailusCallPreview extends HTMLElement {
   };
   #seconds = 754;
   #timer = null;
+  // Where the mini window was dragged to, as { right, bottom } in px.
+  #miniPosition = null;
 
   connectedCallback() {
     if (!this.shadowRoot) this.#render();
@@ -417,6 +421,9 @@ class SailusCallPreview extends HTMLElement {
       const button = event.target.closest('[data-action]');
       if (button) this.#act(button.dataset.action, button.dataset.tile);
     });
+    root
+      .querySelector('.call')
+      .addEventListener('pointerdown', (event) => this.#drag(event));
     this.#update();
   }
 
@@ -472,6 +479,58 @@ class SailusCallPreview extends HTMLElement {
     }
   }
 
+  // Moves the mini window with the pointer, kept inside the desktop and
+  // below the menu bar. Buttons keep their clicks.
+  #drag(event) {
+    const call = event.currentTarget;
+    if (!this.#state.mini || event.target.closest('button')) return;
+    const desktop = this.shadowRoot
+      .querySelector('.desktop')
+      .getBoundingClientRect();
+    const menuBar = this.shadowRoot.querySelector('.menubar').offsetHeight;
+    const box = call.getBoundingClientRect();
+    const grabX = event.clientX - box.left;
+    const grabY = event.clientY - box.top;
+    const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+    const move = (moveEvent) => {
+      const left = clamp(
+        moveEvent.clientX - grabX - desktop.left,
+        0,
+        desktop.width - box.width,
+      );
+      const top = clamp(
+        moveEvent.clientY - grabY - desktop.top,
+        menuBar,
+        desktop.height - box.height,
+      );
+      this.#miniPosition = {
+        right: desktop.width - left - box.width,
+        bottom: desktop.height - top - box.height,
+      };
+      this.#placeMini();
+    };
+    const end = () => {
+      call.dataset.dragging = false;
+      call.removeEventListener('pointermove', move);
+      call.removeEventListener('pointerup', end);
+      call.removeEventListener('pointercancel', end);
+    };
+    call.setPointerCapture(event.pointerId);
+    call.dataset.dragging = true;
+    call.addEventListener('pointermove', move);
+    call.addEventListener('pointerup', end);
+    call.addEventListener('pointercancel', end);
+  }
+
+  // The dragged spot while mini; the full window ignores it.
+  #placeMini() {
+    const call = this.shadowRoot.querySelector('.call');
+    const position = this.#state.mini ? this.#miniPosition : null;
+    call.style.right = position ? `${position.right}px` : '';
+    call.style.bottom = position ? `${position.bottom}px` : '';
+  }
+
   #update() {
     const { mic, camera, share, split, grid, focused, mini, ended } =
       this.#state;
@@ -486,6 +545,7 @@ class SailusCallPreview extends HTMLElement {
         : 'default';
     this.#placeTiles(isSharing && !grid ? focused : null);
     call.dataset.mini = mini;
+    this.#placeMini();
     root.querySelector('.desktop').dataset.mini = mini;
     call.dataset.ended = ended;
     root.querySelector('.self-view').dataset.cameraOff = !camera;
