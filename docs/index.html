@@ -13,14 +13,19 @@
     <style>
       :root {
         color-scheme: dark;
-        --bg: #0b0d12;
-        --surface: #12151c;
-        --surface-2: #181c25;
-        --line: #252a36;
-        --text: #e6e8ee;
-        --muted: #8b93a7;
-        --accent: #5eead4;
-        --accent-2: #818cf8;
+        /* Sailus brand palette */
+        --brand-primary: #4e64c2;
+        --brand-highlight: #8196ee;
+        --brand-mid: #5c73d4;
+        --brand-ice: #b9ccfa;
+        --brand-ink: #171b26;
+        --bg: #10131b;
+        --surface: var(--brand-ink);
+        --surface-2: #1e2331;
+        --line: #2a3144;
+        --text: #edf0fc;
+        --muted: #9099b2;
+        --accent: var(--brand-highlight);
         --mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace;
       }
       * {
@@ -62,7 +67,7 @@
         position: sticky;
         top: 0;
         z-index: 1;
-        background: rgb(11 13 18 / 0.75);
+        background: rgb(16 19 27 / 0.75);
         backdrop-filter: blur(12px);
         border-bottom: 1px solid var(--line);
       }
@@ -128,7 +133,7 @@
         transform: translateX(-50%);
         background: radial-gradient(
           closest-side,
-          rgb(129 140 248 / 0.35),
+          rgb(92 115 212 / 0.4),
           transparent
         );
       }
@@ -157,7 +162,12 @@
         font-size: clamp(2.5rem, 7vw, 4rem);
         letter-spacing: -0.03em;
         line-height: 1.1;
-        background: linear-gradient(120deg, var(--text) 30%, var(--accent-2));
+        background: linear-gradient(
+          120deg,
+          var(--text) 30%,
+          var(--brand-ice) 60%,
+          var(--accent)
+        );
         -webkit-background-clip: text;
         background-clip: text;
         color: transparent;
@@ -185,7 +195,7 @@
         transition: border-color 0.2s;
       }
       .card:hover {
-        border-color: var(--accent-2);
+        border-color: var(--brand-mid);
       }
       .card h2 {
         margin: 0;
@@ -201,13 +211,13 @@
         display: block;
         padding: 11px 16px;
         border-radius: 8px;
-        background: var(--text);
-        color: var(--bg);
+        background: var(--brand-primary);
+        color: #fff;
         font-weight: 600;
         text-align: center;
       }
       .button:hover {
-        background: var(--accent);
+        background: var(--brand-mid);
         text-decoration: none;
       }
 
@@ -270,7 +280,7 @@
       }
       .terminal {
         margin-top: 12px;
-        background: #07080b;
+        background: #0b0d14;
         border: 1px solid var(--line);
         border-radius: 10px;
         overflow: hidden;
