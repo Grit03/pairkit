@@ -10,6 +10,8 @@ import {
 } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
+import log from 'electron-log/main';
+import { updateElectronApp } from 'update-electron-app';
 import { setupDiagnosticsMain } from './main/diagnostics';
 import { setupScreenSharingMain } from './main/screenSharing';
 
@@ -34,6 +36,13 @@ const isAppUrl = (url: string) =>
 
 // First, so even a crash during startup lands in the log file.
 setupDiagnosticsMain(isAppUrl);
+
+// Checks GitHub Releases (via update.electronjs.org, found from the
+// `repository` field in package.json) at launch and every 10 minutes, then
+// asks to restart once an update is downloaded. Does nothing in development
+// or on Linux. Logged so a failed update shows up in the diagnostics report.
+// https://github.com/electron/update-electron-app
+updateElectronApp({ logger: log.scope('update') });
 
 const createWindow = () => {
   const window = new BrowserWindow({
