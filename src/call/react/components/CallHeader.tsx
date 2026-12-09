@@ -112,7 +112,7 @@ export function CallHeader() {
         <RoomCodeBadge />
         <DiagnosticsMenu placement="header" />
       </div>
-      <span className="call-header-title">PairKit</span>
+      <span className="call-header-title">Sailus</span>
       <div className="call-header-end">
         <CallTimer />
         <ScreenShareBadge />

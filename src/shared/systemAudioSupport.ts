@@ -20,7 +20,7 @@ const isAtLeast = (version: string, minimum: number[]) => {
 };
 
 // Windows always has 'loopback' (WASAPI). restrictOwnAudio (see
-// localTracks.ts) asks the capturer to leave out the sound PairKit itself
+// localTracks.ts) asks the capturer to leave out the sound Sailus itself
 // plays, so the other person's voice does not go back to them.
 export const canShareSystemAudio = () =>
   process.platform === 'win32' ||

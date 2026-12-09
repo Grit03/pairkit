@@ -11,6 +11,9 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    // No extension: the packager adds .icns on macOS and .ico on Windows.
+    // https://www.electronforge.io/guides/create-and-add-icons
+    icon: './assets/icon',
     // Re-sign after packaging edits Info.plist; macOS silently refuses the
     // camera prompt for an app whose signature no longer matches.
     // https://www.electronforge.io/guides/code-signing/code-signing-macos
@@ -29,7 +32,7 @@ const config: ForgeConfig = {
     // https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements
     osxSign: {
       identity:
-        process.env.PAIRKIT_MACOS_BUILD_CHECK === 'true'
+        process.env.SAILUS_MACOS_BUILD_CHECK === 'true'
           ? '-'
           : 'PairKit Self-Signed',
       identityValidation: false,
@@ -38,14 +41,14 @@ const config: ForgeConfig = {
     // macOS shows these strings in the camera/mic consent prompt.
     // https://www.electronjs.org/docs/latest/api/system-preferences#systempreferencesaskformediaaccessmediatype-macos
     extendInfo: {
-      NSCameraUsageDescription: 'PairKit uses the camera for video calls.',
+      NSCameraUsageDescription: 'Sailus uses the camera for video calls.',
       NSMicrophoneUsageDescription:
-        'PairKit uses the microphone for video calls.',
+        'Sailus uses the microphone for video calls.',
       // Required on macOS 14.2+ for system audio in a screen share (the
       // CoreAudio tap). Without it the audio track arrives already ended.
       // https://www.electronjs.org/docs/latest/api/desktop-capturer#macos-versions-142-or-higher
       NSAudioCaptureUsageDescription:
-        'PairKit shares your computer sound when you share your screen.',
+        'Sailus shares your computer sound when you share your screen.',
     },
   },
   rebuildConfig: {},
@@ -53,12 +56,12 @@ const config: ForgeConfig = {
     // Windows installer (Setup.exe). Builds only on Windows or Linux with
     // mono and wine, so it runs in CI (.github/workflows/windows.yml).
     // https://www.electronforge.io/config/makers/squirrel.windows
-    new MakerSquirrel({}),
+    new MakerSquirrel({ setupIcon: './assets/icon.ico' }),
     // Has no platform dependencies, so a Windows zip also builds on macOS.
     // https://www.electronforge.io/config/makers/zip
     new MakerZIP({}, ['darwin', 'win32']),
-    new MakerRpm({}),
-    new MakerDeb({}),
+    new MakerRpm({ options: { icon: './assets/icon.png' } }),
+    new MakerDeb({ options: { icon: './assets/icon.png' } }),
   ],
   // `npm run release` uploads the made files to the GitHub Release tagged
   // v<version> (made by release-please), where the app's updater finds them.
@@ -100,7 +103,7 @@ const config: ForgeConfig = {
       [FuseV1Options.RunAsNode]: false,
       // Off while builds are only ad-hoc signed: on macOS this fuse needs the
       // Keychain, which re-prompts for every new signature and blocks all of
-      // the app's networking until answered. PairKit stores no cookies.
+      // the app's networking until answered. Sailus stores no cookies.
       // Turn back on together with Developer ID signing.
       // https://www.electronjs.org/docs/latest/tutorial/fuses#cookieencryption
       [FuseV1Options.EnableCookieEncryption]: false,

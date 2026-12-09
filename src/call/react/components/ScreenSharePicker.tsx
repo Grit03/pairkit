@@ -249,7 +249,7 @@ export function ScreenSharePicker({
   );
 }
 
-// macOS only: screen recording is off for PairKit. There is no API to ask,
+// macOS only: screen recording is off for Sailus. There is no API to ask,
 // and a new grant only applies after the app restarts.
 function PermissionNotice({
   canRelaunch,
@@ -267,9 +267,9 @@ function PermissionNotice({
       <ol>
         <li>아래 버튼으로 시스템 설정을 열어요.</li>
         <li>
-          <strong>화면 및 시스템 오디오 녹음</strong>에서 PairKit을 켜요.
+          <strong>화면 및 시스템 오디오 녹음</strong>에서 Sailus를 켜요.
         </li>
-        <li>PairKit을 다시 시작하면 공유할 수 있어요.</li>
+        <li>Sailus를 다시 시작하면 공유할 수 있어요.</li>
       </ol>
       <div className="dialog-actions">
         <button

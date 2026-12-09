@@ -51,7 +51,7 @@ const createWindow = () => {
     height: 700,
     minWidth: 240,
     minHeight: 135,
-    backgroundColor: '#111',
+    backgroundColor: '#0c0e15',
     // https://www.electronjs.org/docs/latest/tutorial/custom-title-bar
     titleBarStyle: 'hidden',
     // Window controls centered in the title bar. On Windows/Linux the caption
@@ -63,8 +63,8 @@ const createWindow = () => {
       ? { trafficLightPosition: { x: 16, y: 16 } }
       : {
           titleBarOverlay: {
-            color: '#0b0b0d',
-            symbolColor: '#f4f4f5',
+            color: '#0c0e15',
+            symbolColor: '#edf0fc',
             height: TITLEBAR_HEIGHT,
           },
         }),
@@ -181,6 +181,11 @@ ipcMain.on('open-media-settings', (event, source: unknown) => {
 });
 
 app.whenReady().then(() => {
+  // A packaged app takes its icon from the bundle (forge.config.mts); in
+  // development the Dock would show the default Electron icon.
+  if (!app.isPackaged && process.platform === 'darwin') {
+    app.dock?.setIcon(path.join(app.getAppPath(), 'assets/icon.png'));
+  }
   // Deny everything except camera/mic and clipboard writes (room code copy,
   // navigator.clipboard.writeText) for our own page. Electron approves all
   // permission requests when no handler is set.

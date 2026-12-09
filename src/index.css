@@ -3,21 +3,32 @@
   font-family:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Pretendard', Roboto,
     sans-serif;
-  --stage: #0b0b0d;
-  --surface-1: #17171a;
-  --surface-2: #232328;
-  --surface-3: #2e2e34;
+  /* Brand blues from the app icon (assets/icon.*). */
+  --brand-primary: #4e64c2;
+  --brand-highlight: #8196ee;
+  --brand-mid: #5c73d4;
+  --brand-deep: #3e50b1;
+  --brand-ice: #b9ccfa;
+  --brand-gradient: linear-gradient(
+    135deg,
+    var(--brand-highlight) 0%,
+    var(--brand-mid) 48%,
+    var(--brand-deep) 100%
+  );
+  /* Neutrals tinted toward the brand ink (#171b26) so grays sit with the blues. */
+  --stage: #0c0e15;
+  --surface-1: #171b26;
+  --surface-2: #212636;
+  --surface-3: #2c3246;
+  --surface-hover: #384058;
   --border: rgb(255 255 255 / 0.08);
-  --text: #f4f4f5;
-  --muted: #a1a1aa;
-  /* Brand: indigo to violet. Kept clear of the status colors (green live,
-     red off, amber warning) so an accent never reads as a state. */
-  --accent: #7c83ff;
-  --accent-hover: #9198ff;
-  --accent-soft: rgb(124 131 255 / 0.12);
-  --brand-from: #5b63f0;
-  --brand-to: #8b5cf6;
-  --brand-gradient: linear-gradient(135deg, var(--brand-from), var(--brand-to));
+  --text: #edf0fc;
+  --muted: #a5acbd;
+  /* Kept clear of the status colors (green live, red off, amber warning) so
+     an accent never reads as a state. The light brand blue reads on dark. */
+  --accent: var(--brand-highlight);
+  --accent-hover: #91a8ef;
+  --accent-soft: rgb(129 150 238 / 0.14);
   --danger: #e5484d;
   --danger-hover: #f2555a;
   --off-bg: rgb(229 72 77 / 0.18);
@@ -25,8 +36,8 @@
   --live: #3dd68c;
   --warn: #f5b74f;
   /* Frosted panels over video or the lobby glow. */
-  --glass: rgb(23 23 28 / 0.62);
-  --glass-strong: rgb(23 23 28 / 0.78);
+  --glass: rgb(23 27 38 / 0.62);
+  --glass-strong: rgb(23 27 38 / 0.78);
   --glass-border: rgb(255 255 255 / 0.1);
   --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
   --glass-blur: blur(20px) saturate(140%);
@@ -90,8 +101,12 @@ input:focus-visible {
   padding: 24px;
   /* Two soft brand glows behind the frosted card. */
   background:
-    radial-gradient(circle at 30% 20%, rgb(91 99 240 / 0.3), transparent 45%),
-    radial-gradient(circle at 72% 78%, rgb(139 92 246 / 0.22), transparent 45%),
+    radial-gradient(circle at 30% 20%, rgb(92 115 212 / 0.3), transparent 45%),
+    radial-gradient(
+      circle at 72% 78%,
+      rgb(129 150 238 / 0.18),
+      transparent 45%
+    ),
     var(--stage);
 }
 .lobby-card {
@@ -112,8 +127,9 @@ input:focus-visible {
   width: 52px;
   height: 52px;
   margin-bottom: 8px;
-  border-radius: 15px;
-  box-shadow: 0 8px 24px rgb(91 99 240 / 0.4);
+  /* Matches the icon's corner radius (202 of 840). */
+  border-radius: 24%;
+  box-shadow: 0 8px 24px rgb(78 100 194 / 0.4);
 }
 .lobby-card h1 {
   margin: 0;
@@ -857,7 +873,7 @@ input:focus-visible {
   pointer-events: auto;
 }
 .call-status-action:hover {
-  background: #3a3a41;
+  background: var(--surface-hover);
 }
 
 @keyframes spin {
@@ -921,7 +937,7 @@ input:focus-visible {
     transform 0.1s;
 }
 .control:hover {
-  background: #3a3a41;
+  background: var(--surface-hover);
 }
 .control:active {
   transform: scale(0.95);
@@ -1153,7 +1169,7 @@ input:focus-visible {
   font-weight: 600;
 }
 .toast-action:hover {
-  background: #3a3a41;
+  background: var(--surface-hover);
 }
 
 /* A device is opening (maybe behind an OS prompt). */
@@ -1276,7 +1292,7 @@ input:focus-visible {
   font-size: 13px;
 }
 .dialog-actions button:hover {
-  background: #3a3a41;
+  background: var(--surface-hover);
 }
 
 .camera-preview-field {
@@ -1389,7 +1405,7 @@ input:focus-visible {
   background: var(--surface-3);
 }
 .dialog-secondary:hover {
-  background: #3a3a41;
+  background: var(--surface-hover);
 }
 .dialog-primary {
   background: var(--brand-gradient);

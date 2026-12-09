@@ -122,7 +122,7 @@ export class PeerConnection {
     // Both sides open the same pre-agreed channel, so the connection comes up
     // (and negotiation starts) even while neither camera nor mic is on.
     // https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/createDataChannel#negotiated
-    this.dataChannel = connection.createDataChannel('pairkit', {
+    this.dataChannel = connection.createDataChannel('sailus', {
       negotiated: true,
       id: 0,
     });

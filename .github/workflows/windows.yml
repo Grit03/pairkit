@@ -24,7 +24,7 @@ jobs:
     runs-on: windows-latest
     env:
       # Baked into the renderer at build time (not a secret).
-      VITE_SIGNALING_URL: wss://pairkit-signaling.fly.dev
+      VITE_SIGNALING_URL: wss://sailus-signaling.fly.dev
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
