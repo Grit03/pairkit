@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.0](https://github.com/Grit03/pairkit/compare/v0.8.0...v0.9.0) (2026-12-09)
+
+
+### Features
+
+* 상대방 목소리와 화면 공유 소리를 타일에서 따로 조절 ([#80](https://github.com/Grit03/pairkit/issues/80)) ([04f5e1f](https://github.com/Grit03/pairkit/commit/04f5e1feb4763fa72427f95b5d034cb751058645))
+
+
+### Bug Fixes
+
+* 내가 화면을 공유하면 내 공유 화면을 크게 보여 줌 ([#82](https://github.com/Grit03/pairkit/issues/82)) ([066d307](https://github.com/Grit03/pairkit/commit/066d30755fe9676e946bcc1dd9e90c5490bcdedf))
+
 ## 0.8.0 (2026-12-09)
 
 
