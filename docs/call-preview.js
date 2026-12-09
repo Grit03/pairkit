@@ -331,8 +331,8 @@ class SailusCallPreview extends HTMLElement {
     share: false,
     split: false,
     grid: false,
-    // The tile on the stage while sharing; the app starts with their camera.
-    focused: 'their-camera',
+    // The tile on the stage while sharing; the app starts with your screen.
+    focused: 'my-screen',
     mini: false,
     ended: false,
   };
@@ -438,9 +438,9 @@ class SailusCallPreview extends HTMLElement {
       Object.assign(state, { focused: tile, grid: false });
     else if (action === 'split' && isSharing) state.grid = !state.grid;
     else state[action] = !state[action];
-    // Sharing again starts from the default stage.
+    // Sharing again drops the clicked tile and puts your screen on the stage.
     if (action === 'share')
-      Object.assign(state, { focused: 'their-camera', grid: false });
+      Object.assign(state, { focused: 'my-screen', grid: false });
     this.#update();
   }
 
