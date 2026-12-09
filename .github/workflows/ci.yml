@@ -21,7 +21,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The call-state tests use Node directly. Only server tests need dependencies.
           - task: lint
             root: true
             server: false
@@ -29,8 +28,9 @@ jobs:
           - task: typecheck
             root: true
             server: true
+          # Room tests load renderer modules through Vite.
           - task: test
-            root: false
+            root: true
             server: true
     steps:
       - uses: actions/checkout@v5

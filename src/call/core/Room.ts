@@ -273,13 +273,13 @@ export class Room extends Emitter<RoomEventCallbacks> {
       this.#logRecovery('deadline reached');
       this.#disconnect('network-lost');
     }, CALL_RECOVERY_TIMEOUT_MS);
-    // Wi-Fi to hotspot can leave the browser online throughout. Try a fresh
-    // socket once if signaling still hasn't reached the peer on the new route.
-    this.#probeTimer = setTimeout(
-      () => this.#reconnectSignaling('probe timeout'),
-      RESTART_PROBE_TIMEOUT_MS,
-    );
     this.#probeForRestart();
+    if (!this.#awaitingRestartReply) return;
+    // An OPEN socket on the previous network can swallow the probe. Once
+    // it closes, signaling already owns the reconnect and its backoff.
+    this.#probeTimer = setTimeout(() => {
+      if (this.isSignalingOpen) this.#reconnectSignaling('probe timeout');
+    }, RESTART_PROBE_TIMEOUT_MS);
   }
 
   #reconnectSignaling(reason: 'probe timeout' | 'browser online') {
