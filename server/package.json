@@ -1,8 +1,8 @@
 {
-  "name": "pairkit-signaling",
+  "name": "sailus-signaling",
   "private": true,
   "type": "module",
-  "description": "WebSocket signaling server for PairKit",
+  "description": "WebSocket signaling server for Sailus",
   "scripts": {
     "start": "node index.ts",
     "test": "node --test"

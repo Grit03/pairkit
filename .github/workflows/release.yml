@@ -43,7 +43,7 @@ jobs:
     runs-on: windows-latest
     env:
       # Baked into the renderer at build time (not a secret).
-      VITE_SIGNALING_URL: wss://pairkit-signaling.fly.dev
+      VITE_SIGNALING_URL: wss://sailus-signaling.fly.dev
       # Read by the GitHub publisher in forge.config.mts.
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -67,7 +67,7 @@ jobs:
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: macos-latest
     env:
-      VITE_SIGNALING_URL: wss://pairkit-signaling.fly.dev
+      VITE_SIGNALING_URL: wss://sailus-signaling.fly.dev
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Set keychain path

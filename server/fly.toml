@@ -1,6 +1,6 @@
 # https://fly.io/docs/reference/configuration/
 # Deploy from this folder: fly deploy --ha=false
-app = 'pairkit-signaling'
+app = 'sailus-signaling'
 primary_region = 'nrt'
 
 [build]

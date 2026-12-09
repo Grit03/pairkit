@@ -19,7 +19,7 @@ jobs:
   make:
     runs-on: macos-latest
     env:
-      VITE_SIGNALING_URL: wss://pairkit-signaling.fly.dev
+      VITE_SIGNALING_URL: wss://sailus-signaling.fly.dev
       PAIRKIT_MACOS_BUILD_CHECK: 'true'
 
     steps:
