@@ -17,6 +17,9 @@ concurrency:
 
 jobs:
   make:
+    strategy:
+      matrix:
+        arch: [arm64, x64]
     runs-on: macos-latest
     env:
       VITE_SIGNALING_URL: wss://pairkit-signaling.fly.dev
@@ -32,4 +35,4 @@ jobs:
 
       - run: npm ci
 
-      - run: npm run make -- --platform darwin --arch arm64 --targets @electron-forge/maker-zip
+      - run: npm run make -- --platform darwin --arch ${{ matrix.arch }} --targets @electron-forge/maker-zip

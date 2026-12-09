@@ -61,10 +61,18 @@ jobs:
 
   # Builds the macOS app, signs it with the same self-signed certificate as
   # local builds (forge.config.mts) and uploads the zip, the only format the
-  # macOS updater installs. Apple Silicon only.
+  # macOS updater installs. One zip per architecture: the update server
+  # serves "-darwin-arm64-" zips to Apple Silicon and other "-darwin-" zips to
+  # Intel Macs.
+  # https://github.com/electron/update.electronjs.org/blob/main/src/asset-platform.ts
   macos:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    # The Apple Silicon runner also builds the x64 app: Electron for x64 is
+    # downloaded and the app has no native modules to compile.
     runs-on: macos-latest
     env:
       VITE_SIGNALING_URL: wss://pairkit-signaling.fly.dev
@@ -101,7 +109,7 @@ jobs:
           rm "$CERT_PATH"
           security find-identity -p codesigning "$KEYCHAIN_PATH"
       # Zip only: the updater looks for a "-darwin-...zip" asset.
-      - run: npm run release -- --platform darwin --arch arm64 --targets @electron-forge/maker-zip
+      - run: npm run release -- --platform darwin --arch ${{ matrix.arch }} --targets @electron-forge/maker-zip
       - name: Remove keychain
         if: always()
         run: security delete-keychain "$KEYCHAIN_PATH" || true
