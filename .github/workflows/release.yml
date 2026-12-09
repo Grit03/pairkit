@@ -1,0 +1,29 @@
+# Keeps a release PR open that collects feat/fix commits merged into main,
+# with the next version in package.json and the CHANGELOG. Merging that PR
+# tags the commit (v0.1.0) and creates the GitHub Release.
+# Settings: release-please-config.json, .release-please-manifest.json.
+# https://github.com/googleapis/release-please-action
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+# Commits merged while a run is going queue up instead of cancelling it, so a
+# release is never cut halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  # Release branch, tag and GitHub Release.
+  contents: write
+  # Labels on the release PR (autorelease: pending / tagged).
+  issues: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v5
