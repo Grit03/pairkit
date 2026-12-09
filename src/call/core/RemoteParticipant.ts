@@ -1,3 +1,4 @@
+import { nextConnectionPhase, type ConnectionPhase } from './connectionPhase';
 import type { LocalParticipant, TrackSource } from './LocalParticipant';
 import { logDiagnostic, shortId } from './diagnostics';
 import { PeerConnection, type VideoSource } from './PeerConnection';
@@ -18,7 +19,10 @@ type RemoteParticipantOptions = {
   onTracksChanged: () => void;
   // They said 'bye': the call is over on their side.
   onLeft: () => void;
-  onConnectionStateChanged: (state: RTCPeerConnectionState) => void;
+  onConnectionStateChanged: (
+    state: RTCPeerConnectionState,
+    previous: ConnectionPhase,
+  ) => void;
 };
 
 type ReceivedTrack = { track: MediaStreamTrack; streamId: string };
@@ -41,9 +45,7 @@ export class RemoteParticipant {
   #deviceState: DeviceState | null = null;
   #stream: MediaStream | null = null;
   #screenShareStream: MediaStream | null = null;
-  #connectionState: RTCPeerConnectionState = 'new';
-  // Distinguishes a dropped call from its first negotiation.
-  #hasConnected = false;
+  #phase: ConnectionPhase = 'joining';
   // They said 'bye': nothing to tell them or wait for when we close.
   #hasLeft = false;
   readonly #displayedVideoHeights = new Map<VideoSource, number | null>();
@@ -82,15 +84,15 @@ export class RemoteParticipant {
       },
       labelRemoteTrack: (trackId) => this.#labelTrack(trackId),
       onStateChange: (state) => {
-        const wasDown = this.#connectionState !== 'connected';
-        this.#connectionState = state;
-        if (state === 'connected') {
-          // Back after a drop: what we sent meanwhile may or may not have
-          // arrived, so the call state goes again (it only overwrites).
-          if (this.#hasConnected && wasDown) this.#sendCallState();
-          this.#hasConnected = true;
-        }
-        onConnectionStateChanged(state);
+        const previous = this.#phase;
+        this.#phase = nextConnectionPhase(previous, state);
+        // A dropped channel may have missed a device or video update.
+        if (
+          this.#phase === 'connected' &&
+          (previous === 'interrupted' || previous === 'recovering')
+        )
+          this.#sendCallState();
+        onConnectionStateChanged(state, previous);
       },
     });
     const channel = this.#connection.dataChannel;
@@ -132,11 +134,11 @@ export class RemoteParticipant {
   }
 
   get connectionState() {
-    return this.#connectionState;
+    return this.#connection.connectionState;
   }
 
-  get hasConnected() {
-    return this.#hasConnected;
+  get phase() {
+    return this.#phase;
   }
 
   // Their first 'device-state' arrived: what we show for them is right.
