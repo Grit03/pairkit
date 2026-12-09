@@ -24,6 +24,10 @@ const ICONS = {
     '<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>',
   phoneOff:
     '<path d="M10.1 13.9a14 14 0 0 0 3.732 2.668 1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 18 18 0 0 1-12.728-5.272"/><path d="M22 2 2 22"/><path d="M4.76 13.582A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 .244.473"/>',
+  layoutGrid:
+    '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  monitor:
+    '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
 };
 const icon = (name) =>
@@ -37,6 +41,32 @@ const person = (wall, shirt) => `
     <circle cx="80" cy="44" r="11" fill="#d9b8a0"/>
     <path d="M80 31c-7 0-12 5-12 11 3-4 8-6 12-6s9 2 12 6c0-6-5-11-12-11z" fill="#2b2220"/>
     <path d="M54 90c2-14 12-23 26-23s24 9 26 23z" fill="${shirt}"/>
+  </svg>`;
+
+// A code editor, standing in for the shared screen.
+const CODE = [
+  [8, 34, '#c792ea'],
+  [16, 52, '#8196ee'],
+  [16, 40, '#a5acbd'],
+  [24, 60, '#3dd68c'],
+  [24, 28, '#f5b74f'],
+  [16, 18, '#a5acbd'],
+  [8, 12, '#c792ea'],
+  [0, 0, ''],
+  [8, 44, '#8196ee'],
+  [16, 30, '#a5acbd'],
+  [16, 56, '#3dd68c'],
+  [8, 12, '#c792ea'],
+];
+const screen = () => `
+  <svg class="person" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <rect width="320" height="180" fill="#1b1f2b"/>
+    <rect width="320" height="14" fill="#262b3a"/>
+    <circle cx="10" cy="7" r="3" fill="#ff5f57"/><circle cx="20" cy="7" r="3" fill="#febc2e"/>
+    <circle cx="30" cy="7" r="3" fill="#28c840"/>
+    <rect y="14" width="64" height="166" fill="#202534"/>
+    ${[0, 1, 2, 3, 4].map((i) => `<rect x="10" y="${26 + i * 12}" width="${30 + (i % 3) * 8}" height="4" rx="2" fill="#4a5268"/>`).join('')}
+    ${CODE.map(([indent, width, color], i) => (width ? `<rect x="${80 + indent * 2}" y="${26 + i * 11}" width="${width * 2}" height="5" rx="2.5" fill="${color}" opacity="0.85"/>` : '')).join('')}
   </svg>`;
 
 const STYLE = `
@@ -130,6 +160,42 @@ const STYLE = `
   }
   .call[data-layout='split'] .remote-tile .tile-label { display: inline-flex; }
   .call[data-mini='true'] .call-header, .call[data-mini='true'] .self-view { display: none; }
+  /* Tiles while a screen is shared. In the other layouts the wrappers step
+     aside (display: contents) and the camera tiles sit as above. */
+  .tile-layout, .tile-stage, .tile-strip, .tile { display: contents; }
+  .tile-focus, .tile[data-tile='my-screen'] { display: none; }
+  .screen-stage { position: absolute; inset: 0; background: #000; }
+  .call[data-layout='screen'] .tile-layout {
+    position: absolute; inset: 0; display: flex; gap: 12px; padding: 12px;
+  }
+  .call[data-layout='screen'] .tile {
+    display: block; position: relative; overflow: hidden;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2);
+  }
+  .call[data-layout='screen'] .tile .self-view {
+    inset: 0; width: auto; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none;
+  }
+  .call[data-layout='screen'] .remote-tile .tile-label { display: inline-flex; }
+  [data-view='focus'] .tile-stage { display: block; position: relative; flex: 1; min-width: 0; }
+  [data-view='focus'] .tile-stage .tile { position: absolute; inset: 0; }
+  [data-view='focus'] .tile-strip {
+    display: flex; flex: none; flex-direction: column; justify-content: center;
+    gap: 12px; width: clamp(120px, 20%, 260px); padding-bottom: 72px;
+  }
+  .call[data-layout='screen'] .tile-strip .tile,
+  .call[data-layout='screen'] [data-view='grid'] .tile { flex: none; aspect-ratio: 16 / 9; }
+  .call[data-layout='screen'] [data-view='grid'] {
+    flex-wrap: wrap; align-content: center; justify-content: center;
+    padding: 16px 16px 84px; container-type: size;
+  }
+  .call[data-layout='screen'] [data-view='grid'] .tile {
+    width: min((100cqw - 12px) / 2, (100cqh - 12px) / 2 * 16 / 9);
+  }
+  .tile-strip .tile-focus, .call[data-layout='screen'] [data-view='grid'] .tile-focus {
+    display: block; position: absolute; inset: 0; z-index: 1;
+    border-radius: inherit; transition: box-shadow 0.15s;
+  }
+  .tile-focus:hover, .tile-focus:focus-visible { box-shadow: inset 0 0 0 2px #8196ee; }
   .call-controls {
     position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
     display: flex; align-items: center; gap: 8px; padding: 6px;
@@ -187,8 +253,17 @@ const STYLE = `
     .control svg { width: 18px; height: 18px; }
     .self-view { right: 12px; bottom: 84px; }
     .call[data-layout='split'] .remote-tile, .call[data-layout='split'] .self-view { width: 100%; }
+    [data-view='focus'] { flex-direction: column; }
+    [data-view='focus'] .tile-strip {
+      flex-direction: row; width: auto; padding: 0 0 72px;
+    }
+    .call[data-layout='screen'] .tile-strip .tile { flex: 1; }
   }
 `;
+
+const focusButton = (tile, label) =>
+  `<button type="button" class="tile-focus" data-action="focus" data-tile="${tile}"
+    aria-label="${label} 크게 보기" title="${label} 크게 보기"></button>`;
 
 const pad = (value) => String(value).padStart(2, '0');
 
@@ -198,6 +273,9 @@ class SailusCallPreview extends HTMLElement {
     camera: true,
     share: false,
     split: false,
+    grid: false,
+    // The tile on the stage while sharing; the app starts with their camera.
+    focused: 'their-camera',
     mini: false,
     ended: false,
   };
@@ -231,14 +309,31 @@ class SailusCallPreview extends HTMLElement {
           </div>
         </header>
         <div class="call-stage">
-          <div class="remote-tile" data-camera-off="false">
-            ${person('#3a4363', '#8196ee')}
-            <span class="tile-label">상대방</span>
+          <div class="tile-layout">
+            <div class="tile-stage"></div>
+            <div class="tile-strip"></div>
           </div>
-          <div class="self-view" data-camera-off="false">
-            ${person('#2f3a36', '#e0a96d')}
-            <div class="camera-placeholder">${icon('videoOff')}</div>
-            <span class="tile-label"><span data-muted></span>나</span>
+          <div class="tile" data-tile="my-screen">
+            <div class="screen-stage">
+              ${screen()}
+              <span class="tile-label">${icon('monitor')}내 화면</span>
+            </div>
+            ${focusButton('my-screen', '내 화면')}
+          </div>
+          <div class="tile" data-tile="their-camera">
+            <div class="remote-tile" data-camera-off="false">
+              ${person('#3a4363', '#8196ee')}
+              <span class="tile-label">상대방</span>
+            </div>
+            ${focusButton('their-camera', '상대방')}
+          </div>
+          <div class="tile" data-tile="my-camera">
+            <div class="self-view" data-camera-off="false">
+              ${person('#2f3a36', '#e0a96d')}
+              <div class="camera-placeholder">${icon('videoOff')}</div>
+              <span class="tile-label"><span data-muted></span>나</span>
+            </div>
+            ${focusButton('my-camera', '나')}
           </div>
           <div class="call-controls" role="toolbar" aria-label="통화 제어">
             <button type="button" class="control" data-action="mic"></button>
@@ -256,18 +351,25 @@ class SailusCallPreview extends HTMLElement {
       </div>`;
     root.addEventListener('click', (event) => {
       const button = event.target.closest('[data-action]');
-      if (button) this.#act(button.dataset.action);
+      if (button) this.#act(button.dataset.action, button.dataset.tile);
     });
     this.#update();
   }
 
-  #act(action) {
+  #act(action, tile) {
     const state = this.#state;
+    const isSharing = state.share && !state.mini;
     if (action === 'end') state.ended = true;
     else if (action === 'restart') {
       Object.assign(state, { ended: false, share: false, mini: false });
       this.#seconds = 0;
-    } else state[action] = !state[action];
+    } else if (action === 'focus')
+      Object.assign(state, { focused: tile, grid: false });
+    else if (action === 'split' && isSharing) state.grid = !state.grid;
+    else state[action] = !state[action];
+    // Sharing again starts from the default stage.
+    if (action === 'share')
+      Object.assign(state, { focused: 'their-camera', grid: false });
     this.#update();
   }
 
@@ -293,11 +395,32 @@ class SailusCallPreview extends HTMLElement {
     button.innerHTML = icon(iconName);
   }
 
+  // Focus view: the focused tile on the stage, the rest in the strip.
+  // null (grid, or no sharing) keeps every tile in one row, in order.
+  #placeTiles(focused) {
+    const root = this.shadowRoot;
+    const layout = root.querySelector('.tile-layout');
+    layout.dataset.view = focused ? 'focus' : 'grid';
+    for (const id of ['my-screen', 'their-camera', 'my-camera']) {
+      const tile = root.querySelector(`.tile[data-tile='${id}']`);
+      const parent = id === focused || !focused ? '.tile-stage' : '.tile-strip';
+      root.querySelector(parent).append(tile);
+    }
+  }
+
   #update() {
-    const { mic, camera, share, split, mini, ended } = this.#state;
+    const { mic, camera, share, split, grid, focused, mini, ended } =
+      this.#state;
     const root = this.shadowRoot;
     const call = root.querySelector('.call');
-    call.dataset.layout = split && !mini ? 'split' : 'default';
+    // Like getCallLayout: your own screen switches to tiles, except in mini.
+    const isSharing = share && !mini;
+    call.dataset.layout = isSharing
+      ? 'screen'
+      : split && !mini
+        ? 'split'
+        : 'default';
+    this.#placeTiles(isSharing && !grid ? focused : null);
     call.dataset.mini = mini;
     call.dataset.ended = ended;
     root.querySelector('.self-view').dataset.cameraOff = !camera;
@@ -322,11 +445,18 @@ class SailusCallPreview extends HTMLElement {
       share ? 'monitorX' : 'monitorUp',
       share ? 'active' : 'default',
     );
-    this.#setButton(
-      'split',
-      split ? '기본 화면으로 보기' : '분할 화면으로 보기',
-      split ? 'rectangle' : 'columns',
-    );
+    if (isSharing)
+      this.#setButton(
+        'split',
+        grid ? '하나만 크게 보기' : '모두 같은 크기로 보기',
+        grid ? 'rectangle' : 'layoutGrid',
+      );
+    else
+      this.#setButton(
+        'split',
+        split ? '기본 화면으로 보기' : '분할 화면으로 보기',
+        split ? 'rectangle' : 'columns',
+      );
     this.#setButton(
       'mini',
       mini ? '크게 보기' : '작게 띄우기',
