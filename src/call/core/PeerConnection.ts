@@ -51,6 +51,7 @@ export class PeerConnection {
   readonly dataChannel: RTCDataChannel;
   readonly #isPolite: boolean;
   readonly #sendSignal: (signal: PeerSignal) => void;
+  #sendCandidate: (signal: PeerSignal) => void;
   readonly #videoCodecs: RTCRtpCodec[];
   #isMakingOffer = false;
   #isIgnoringOffer = false;
@@ -76,6 +77,7 @@ export class PeerConnection {
   }: PeerConnectionOptions) {
     this.#isPolite = isPolite;
     this.#sendSignal = sendSignal;
+    this.#sendCandidate = sendSignal;
     this.#videoCodecs = videoCodecs;
 
     const connection = this.#connection;
@@ -88,7 +90,10 @@ export class PeerConnection {
       this.#offer();
     };
     connection.onicecandidate = ({ candidate }) =>
-      sendSignal({ type: 'candidate', candidate: candidate?.toJSON() ?? null });
+      this.#sendCandidate({
+        type: 'candidate',
+        candidate: candidate?.toJSON() ?? null,
+      });
     connection.ontrack = ({ track, streams }) =>
       onRemoteTrack(track, streams[0]?.id ?? '');
     connection.onconnectionstatechange = () => {
@@ -129,10 +134,10 @@ export class PeerConnection {
     return this.#connection.connectionState === 'connected';
   }
 
-  async receiveSignal(signal: PeerSignal) {
+  async receiveSignal(signal: PeerSignal, reply = this.#sendSignal) {
     try {
       if (signal.type === 'description')
-        await this.#receiveDescription(signal.description);
+        await this.#receiveDescription(signal.description, reply);
       else await this.#receiveCandidate(signal.candidate);
     } catch (error) {
       console.error(error);
@@ -175,6 +180,19 @@ export class PeerConnection {
   // negotiation. The other side learns it stopped through 'device-state'.
   removeLocalTrack(source: TrackSource) {
     this.#senders.get(source)?.replaceTrack(null).catch(console.error);
+  }
+
+  // New ICE credentials and candidates, so a path that changed (another
+  // network, a new address) can be found. The offer it causes goes out
+  // through onnegotiationneeded, which fires only once signaling is stable.
+  // An earlier offer that got no answer keeps it at 'have-local-offer', so
+  // the new offer is made here instead.
+  // https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-restartice
+  restartIce() {
+    logDiagnostic('connection', { event: 'restarting ice' });
+    this.#connection.restartIce();
+    if (this.#connection.signalingState === 'have-local-offer')
+      void this.#offer();
   }
 
   close() {
@@ -233,8 +251,7 @@ export class PeerConnection {
   async #offer() {
     try {
       this.#isMakingOffer = true;
-      await this.#connection.setLocalDescription();
-      this.#sendLocalDescription();
+      await this.#setLocalDescription(this.#sendSignal);
     } catch (error) {
       console.error(error);
     } finally {
@@ -242,7 +259,10 @@ export class PeerConnection {
     }
   }
 
-  async #receiveDescription(description: RTCSessionDescriptionInit) {
+  async #receiveDescription(
+    description: RTCSessionDescriptionInit,
+    reply: (signal: PeerSignal) => void,
+  ) {
     const isReadyForOffer =
       !this.#isMakingOffer &&
       (this.#connection.signalingState === 'stable' ||
@@ -260,10 +280,7 @@ export class PeerConnection {
     await this.#connection.setRemoteDescription(description);
     this.#isSettingRemoteAnswerPending = false;
 
-    if (description.type === 'offer') {
-      await this.#connection.setLocalDescription();
-      this.#sendLocalDescription();
-    }
+    if (description.type === 'offer') await this.#setLocalDescription(reply);
   }
 
   async #receiveCandidate(candidate: RTCIceCandidateInit | null) {
@@ -275,8 +292,10 @@ export class PeerConnection {
     }
   }
 
-  #sendLocalDescription() {
-    this.#sendSignal({
+  async #setLocalDescription(send: (signal: PeerSignal) => void) {
+    this.#sendCandidate = send;
+    await this.#connection.setLocalDescription();
+    send({
       type: 'description',
       description: this.#connection.localDescription!.toJSON(),
     });

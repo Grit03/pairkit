@@ -11,6 +11,7 @@ import {
   createSignaling,
   type Busy,
   type PeerSignal,
+  type RecoverySignal,
   type SignalingChannel,
   type SignalMessage,
 } from './signaling';
@@ -18,7 +19,11 @@ import {
 export type DisconnectReason =
   | 'client-initiated'
   | 'room-full'
-  | 'signaling-lost';
+  | 'signaling-lost'
+  | 'network-lost';
+
+// Includes the socket reconnect backoff (31s) and time to negotiate ICE.
+const CALL_RECOVERY_TIMEOUT_MS = 60_000;
 
 // What a Room tells its listeners about. MediaConnectionStateChanged is the
 // state of the direct (P2P) media link, apart from signaling.
@@ -84,8 +89,8 @@ export class Room extends Emitter<RoomEventCallbacks> {
     },
   });
   #remoteParticipant: RemoteParticipant | null = null;
-  // Their signaling socket closed while the call went on.
-  #isPeerSocketClosed = false;
+  #awaitingRestartReply = false;
+  #recoveryTimer: ReturnType<typeof setTimeout> | undefined;
   #disconnectReason: DisconnectReason | null = null;
   #signaling: SignalingChannel | null = null;
   #name = '';
@@ -97,6 +102,10 @@ export class Room extends Emitter<RoomEventCallbacks> {
 
   get isSignalingOpen() {
     return this.#signaling?.isOpen ?? false;
+  }
+
+  get isRecovering() {
+    return this.#recoveryTimer !== undefined;
   }
 
   get disconnectReason() {
@@ -134,11 +143,12 @@ export class Room extends Emitter<RoomEventCallbacks> {
       onMessage: (message) => this.#handleSignal(message, videoCodecs),
       onClose: (reason) => {
         if (reason === 'room-full') return this.#disconnect('room-full');
-        // Reconnecting gave up. Until the media connection first comes up,
-        // negotiation needs signaling, so the call can never start. After
-        // that it goes on over the media connection.
-        if (!this.#remoteParticipant?.hasConnected)
-          this.#disconnect('signaling-lost');
+        this.#signaling = null;
+        const participant = this.#remoteParticipant;
+        if (!participant?.hasConnected)
+          return this.#disconnect('signaling-lost');
+        if (participant.connectionState !== 'connected')
+          this.#disconnect('network-lost');
       },
     });
   }
@@ -168,7 +178,8 @@ export class Room extends Emitter<RoomEventCallbacks> {
 
   #handleSignal(message: SignalMessage, videoCodecs: RTCRtpCodec[]) {
     const { senderId, ...payload } = message;
-    if (senderId === this.localParticipant.identity) return;
+    if (this.#disconnectReason || senderId === this.localParticipant.identity)
+      return;
 
     if (payload.type === 'peer-joined')
       return this.#handlePeerJoined(senderId, videoCodecs);
@@ -177,36 +188,31 @@ export class Room extends Emitter<RoomEventCallbacks> {
     if (participant?.identity !== senderId) return;
     if (payload.type === 'peer-socket-closed')
       return this.#handlePeerSocketClosed(participant);
+    if (payload.type === 'ice-restart-probe')
+      return this.#send({ type: 'ice-restart-ready' });
+    if (payload.type === 'ice-restart-ready') {
+      if (!this.#awaitingRestartReply || !this.isSignalingOpen) return;
+      this.#awaitingRestartReply = false;
+      return participant.restartIce();
+    }
     if (payload.type === 'busy') return this.#disconnect('room-full');
-    participant.handleMessage(payload);
+    participant.receiveSignal(payload);
   }
 
-  // Before the media connection first comes up, signaling is all there is
-  // between us, so their socket closing ends it. After that only 'bye' or a
-  // failed connection does: their socket can close while the call goes on.
   #handlePeerSocketClosed(participant: RemoteParticipant) {
-    if (!participant.hasConnected || participant.connectionState === 'failed')
-      return this.#removeRemoteParticipant();
-    this.#isPeerSocketClosed = true;
+    if (!participant.hasConnected) this.#removeRemoteParticipant();
   }
 
   #handlePeerJoined(identity: string, videoCodecs: RTCRtpCodec[]) {
-    // Their socket (or ours) reconnected: from now on their socket closing is
-    // news again. A call that came up goes on. One that never did starts
-    // over, as it does on their side: negotiation sent while a socket was
-    // down is lost. So does one that failed while they were away.
     const participant = this.#remoteParticipant;
-    if (identity === participant?.identity) {
-      this.#isPeerSocketClosed = false;
-      const canGoOn =
-        participant.hasConnected && participant.connectionState !== 'failed';
-      if (canGoOn) return;
+    if (participant?.hasConnected) {
+      if (identity !== participant.identity)
+        return this.#send({ type: 'busy' });
+      // Either socket may have disappeared after the previous offer was sent.
+      if (this.isRecovering) this.#probeForRestart();
+      return;
     }
-    // 1:1 only. The server lets someone new in once the other person's socket
-    // closes, but our call with them may still be up: then the newcomer is
-    // turned away. Otherwise they replace whoever we were trying to reach.
-    if (this.#remoteParticipant?.connectionState === 'connected')
-      return this.#send({ type: 'busy' });
+    // Negotiation for a first connection may have been lost. Start it over.
     this.#removeRemoteParticipant();
     this.#addRemoteParticipant(identity, videoCodecs);
   }
@@ -223,29 +229,53 @@ export class Room extends Emitter<RoomEventCallbacks> {
       onTracksChanged: () => this.emit(RoomEvent.TrackSubscribed, participant),
       onLeft: () => this.#removeRemoteParticipant(),
       onConnectionStateChanged: (state) => {
+        if (this.#remoteParticipant !== participant) return;
+        if (state === 'connected') this.#clearRecovery();
+        else if (participant.hasConnected) {
+          if (!this.#signaling) return this.#disconnect('network-lost');
+          if (state === 'failed') this.#handleMediaFailure();
+        }
         this.emit(RoomEvent.MediaConnectionStateChanged, state, participant);
-        // Gone from both signaling and the connection: nothing brings the
-        // call back, so wait for someone new instead.
-        if (state === 'failed' && this.#isPeerSocketClosed)
-          this.#removeRemoteParticipant();
       },
     });
     this.#remoteParticipant = participant;
-    this.#isPeerSocketClosed = false;
     logDiagnostic('room', { event: 'peer joined', polite: isPolite });
     this.emit(RoomEvent.ParticipantConnected, participant);
+  }
+
+  #handleMediaFailure() {
+    // ICE can fail again while an unanswered offer waits on a stale socket.
+    // Keep the original deadline so a peer-joined can still resume the call.
+    if (this.isRecovering) return;
+    this.#recoveryTimer = setTimeout(
+      () => this.#disconnect('network-lost'),
+      CALL_RECOVERY_TIMEOUT_MS,
+    );
+    this.#probeForRestart();
+  }
+
+  #probeForRestart() {
+    this.#awaitingRestartReply = this.isSignalingOpen;
+    if (this.#awaitingRestartReply) this.#send({ type: 'ice-restart-probe' });
+  }
+
+  #clearRecovery() {
+    this.#awaitingRestartReply = false;
+    clearTimeout(this.#recoveryTimer);
+    this.#recoveryTimer = undefined;
   }
 
   #removeRemoteParticipant() {
     const participant = this.#remoteParticipant;
     if (!participant) return;
     logDiagnostic('room', { event: 'peer left' });
-    participant.close();
+    this.#clearRecovery();
     this.#remoteParticipant = null;
+    participant.close();
     this.emit(RoomEvent.ParticipantDisconnected, participant);
   }
 
-  #send(payload: PeerSignal | Busy) {
+  #send(payload: PeerSignal | Busy | RecoverySignal) {
     this.#signaling?.send({
       ...payload,
       senderId: this.localParticipant.identity,

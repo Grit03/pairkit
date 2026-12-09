@@ -13,6 +13,7 @@ export const getCallStatus = (room: Room) => {
   if (room.disconnectReason) return room.disconnectReason;
   const participant = room.remoteParticipant;
   if (participant) {
+    if (room.isRecovering) return 'reconnecting';
     // Media is up but their state is not in yet: still connecting, so no
     // tile shows a guess of their camera or screen.
     if (

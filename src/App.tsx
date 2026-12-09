@@ -5,6 +5,7 @@ import { CallRoom } from './call/react/components/CallRoom';
 import { VideoCall } from './call/react/prefabs/VideoCall';
 import { DiagnosticsMenu } from './ui/DiagnosticsMenu';
 import { LogoMark } from './ui/LogoMark';
+import { useToast } from './ui/toast';
 
 const createRoomCode = () => crypto.randomUUID().slice(0, 6);
 
@@ -46,11 +47,15 @@ function Lobby({ onJoin }: { onJoin: (roomCode: string) => void }) {
 export function App() {
   const [roomCode, setRoomCode] = useState<string | null>(null);
 
+  const showToast = useToast();
+
   if (!roomCode) return <Lobby onJoin={setRoomCode} />;
 
-  // Other reasons (room full, no camera...) keep the call screen up to explain.
   const handleDisconnected = (reason: DisconnectReason) => {
-    if (reason === 'client-initiated') setRoomCode(null);
+    if (reason === 'network-lost')
+      showToast('네트워크가 불안정해서 통화가 종료되었습니다.');
+    if (reason === 'client-initiated' || reason === 'network-lost')
+      setRoomCode(null);
   };
 
   return (

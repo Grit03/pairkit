@@ -42,8 +42,7 @@ export class RemoteParticipant {
   #stream: MediaStream | null = null;
   #screenShareStream: MediaStream | null = null;
   #connectionState: RTCPeerConnectionState = 'new';
-  // The media connection came up at least once. From then on the call no
-  // longer needs signaling.
+  // Distinguishes a dropped call from its first negotiation.
   #hasConnected = false;
   // They said 'bye': nothing to tell them or wait for when we close.
   #hasLeft = false;
@@ -83,8 +82,14 @@ export class RemoteParticipant {
       },
       labelRemoteTrack: (trackId) => this.#labelTrack(trackId),
       onStateChange: (state) => {
+        const wasDown = this.#connectionState !== 'connected';
         this.#connectionState = state;
-        if (state === 'connected') this.#hasConnected = true;
+        if (state === 'connected') {
+          // Back after a drop: what we sent meanwhile may or may not have
+          // arrived, so the call state goes again (it only overwrites).
+          if (this.#hasConnected && wasDown) this.#sendCallState();
+          this.#hasConnected = true;
+        }
         onConnectionStateChanged(state);
       },
     });
@@ -94,7 +99,7 @@ export class RemoteParticipant {
     channel.onopen = () => this.#sendCallState();
     channel.onmessage = ({ data }) => {
       const message = readPeerMessage(data);
-      if (message) this.handleMessage(message);
+      if (message) this.#handleMessage(message);
     };
   }
 
@@ -156,8 +161,17 @@ export class RemoteParticipant {
     if (source === 'screen_share') this.sendDeviceState();
   }
 
-  // From signaling (negotiation only) or the data channel.
-  handleMessage(payload: PeerMessage) {
+  restartIce() {
+    this.#connection.restartIce();
+  }
+
+  // Reply on the socket the offer arrived on. The peer may have lost P2P
+  // before our browser notices it.
+  receiveSignal(signal: PeerSignal) {
+    void this.#connection.receiveSignal(signal, this.#sendSignal);
+  }
+
+  #handleMessage(payload: PeerMessage) {
     if (payload.type !== 'description' && payload.type !== 'candidate')
       logDiagnostic('peer message received', payload);
     switch (payload.type) {
@@ -219,14 +233,18 @@ export class RemoteParticipant {
       this.#sendDisplayedVideoHeight(source);
   }
 
-  // Negotiation falls back to signaling while the channel is not open; the
-  // rest waits for #sendCallState.
+  // Negotiation goes over signaling unless the connection is up: a channel
+  // on a dropped connection still reads 'open' for a while, but nothing it
+  // sends arrives. The rest waits for #sendCallState.
   #send(message: PeerMessage) {
     const channel = this.#connection.dataChannel;
-    if (channel.readyState === 'open')
-      return channel.send(JSON.stringify(message));
-    if (message.type === 'description' || message.type === 'candidate')
-      this.#sendSignal(message);
+    const isNegotiation =
+      message.type === 'description' || message.type === 'candidate';
+    const canUseChannel =
+      channel.readyState === 'open' &&
+      (!isNegotiation || this.#connection.isConnected);
+    if (canUseChannel) return channel.send(JSON.stringify(message));
+    if (isNegotiation) this.#sendSignal(message);
   }
 
   // Rebuilt only when the set of tracks changes, so React re-attaches a
