@@ -2,6 +2,7 @@ import { MicOff, VideoOff } from 'lucide-react';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
 import { ConnectionStatus } from './ConnectionStatus';
 import { RemoteVideo } from './RemoteVideo';
+import { TileVolume } from './TileVolume';
 
 type RemoteCameraProps = {
   // Name tag in the corner, for layouts with more than one tile.
@@ -16,6 +17,8 @@ export function RemoteCamera({ showLabel = false }: RemoteCameraProps) {
   const { isCameraEnabled, isMicrophoneEnabled, hasDeviceState } =
     useRemoteParticipant();
   const isCameraOff = hasDeviceState && !isCameraEnabled;
+  // Nothing to turn up or down while their mic is off.
+  const isSpeaking = hasDeviceState && isMicrophoneEnabled;
 
   return (
     <div className="remote-tile" data-camera-off={isCameraOff}>
@@ -26,6 +29,7 @@ export function RemoteCamera({ showLabel = false }: RemoteCameraProps) {
         </div>
       ) : null}
       <ConnectionStatus />
+      {isSpeaking ? <TileVolume source="voice" /> : null}
       {showLabel ? (
         <span className="tile-label">
           {hasDeviceState && !isMicrophoneEnabled ? (

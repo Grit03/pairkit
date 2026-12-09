@@ -666,9 +666,112 @@ input:focus-visible {
   display: none;
 }
 .call[data-idle='true'] .screen-stage-fullscreen,
+.call[data-idle='true'] .tile-volume,
 .screen-stage:fullscreen:not(:hover) .tile-label {
   opacity: 0;
   pointer-events: none;
+}
+
+/* Speaker button on their tiles; an up-down slider slides out of it on
+   hover or focus, upward from the bottom corners and downward from the top. Above .tile-focus, which covers the rest of a small tile.
+   Bottom-right on their camera; top-right in the screen layout, where the
+   control bar and the fullscreen button take the bottom. */
+.tile-volume {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 28px;
+  padding: 1px 0;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(12px);
+  color: var(--text);
+  transition:
+    opacity 0.25s,
+    background 0.15s;
+  app-region: no-drag;
+}
+.tile-volume:hover,
+.tile-volume:focus-within {
+  background: rgb(0 0 0 / 0.65);
+}
+.call[data-layout='spotlight'] .tile-volume {
+  right: 20px;
+  bottom: 30px; /* level with the control bar */
+}
+.call[data-layout='screen'] .tile-volume {
+  top: 8px;
+  bottom: auto;
+  flex-direction: column-reverse;
+}
+.tile-volume button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: inherit;
+}
+.tile-volume button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.tile-volume[data-muted='true'] button {
+  color: var(--off-fg);
+}
+.tile-volume svg {
+  width: 14px;
+  height: 14px;
+}
+/* A thin vertical track (low at the bottom) filled up to the level
+   (--level, set inline). */
+.tile-volume input {
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 4px;
+  height: 0;
+  margin: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    to top,
+    var(--accent) var(--level),
+    rgb(255 255 255 / 0.25) var(--level)
+  );
+  opacity: 0;
+  cursor: pointer;
+  transition:
+    height 0.18s ease,
+    margin 0.18s ease,
+    opacity 0.18s ease;
+}
+.tile-volume:hover input,
+.tile-volume:focus-within input {
+  height: 72px;
+  margin: 10px 0 6px;
+  opacity: 1;
+}
+.call[data-layout='screen'] .tile-volume:hover input,
+.call[data-layout='screen'] .tile-volume:focus-within input {
+  margin: 6px 0 10px;
+}
+.tile-volume input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+.tile-volume input:focus-visible {
+  outline: none;
+}
+.tile-volume input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.35);
 }
 
 /* The mini window is all video, edge to edge. */
@@ -681,7 +784,8 @@ input:focus-visible {
 }
 .call[data-mini='true'] .tile-strip,
 .call[data-mini='true'] .tile-label,
-.call[data-mini='true'] .screen-stage-fullscreen {
+.call[data-mini='true'] .screen-stage-fullscreen,
+.call[data-mini='true'] .tile-volume {
   display: none;
 }
 
