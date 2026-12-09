@@ -24,6 +24,12 @@ type InboundRtpStats = RTCInboundRtpStreamStats & {
   powerEfficientDecoder?: boolean; // Chromium
 };
 type TransportStats = RTCTransportStats & { type: 'transport' };
+type DataChannelStats = RTCStats & {
+  type: 'data-channel';
+  state: RTCDataChannelState;
+  messagesSent: number;
+  messagesReceived: number;
+};
 type CandidatePairStats = RTCIceCandidatePairStats & {
   type: 'candidate-pair';
 };
@@ -39,6 +45,7 @@ type KnownStats =
   | OutboundRtpStats
   | InboundRtpStats
   | TransportStats
+  | DataChannelStats
   | CandidatePairStats
   | CandidateStats
   | CodecStats;
@@ -132,7 +139,13 @@ export const summarizeStats = (
     };
   });
 
-  return { path: describePath(entries, find), outgoing, incoming };
+  const channel = entries.find(isType('data-channel'));
+  const dataChannel = channel && {
+    state: channel.state,
+    sent: changeOf(channel, before(channel), (e) => e.messagesSent),
+    received: changeOf(channel, before(channel), (e) => e.messagesReceived),
+  };
+  return { path: describePath(entries, find), outgoing, incoming, dataChannel };
 };
 
 // The address pair in use. Only the kind of address is logged (host: same
@@ -149,6 +162,7 @@ const describePath = (
   return {
     local: local?.candidateType,
     remote: remote?.candidateType,
+    selectedPairChanges: transport?.selectedCandidatePairChanges,
     protocol: local?.protocol,
     relay: local?.relayProtocol,
     network: local?.networkType,

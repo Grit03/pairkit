@@ -149,10 +149,27 @@ const deliverSignal = (
   value: unknown,
   onMessage: (message: SignalMessage) => void,
 ) => {
-  if (isSignalMessage(value)) return onMessage(value);
+  if (isSignalMessage(value)) {
+    logSignal('received', value);
+    return onMessage(value);
+  }
   logDiagnostic('signal dropped', {
     reason: 'unexpected shape',
     type: isRecord(value) ? String(value.type) : typeof value,
+  });
+};
+
+// SDP and ICE candidates can contain addresses. Log only control message
+// names, once per message rather than once per gathered candidate.
+const logSignal = (
+  event: 'sent' | 'received' | 'skipped',
+  message: SignalMessage,
+) => {
+  if (message.type === 'candidate') return;
+  logDiagnostic('signaling', {
+    event,
+    message:
+      message.type === 'description' ? message.description.type : message.type,
   });
 };
 
@@ -206,7 +223,9 @@ class WebSocketSignaling implements SignalingChannel {
   }
 
   send(message: OutgoingSignal) {
-    if (this.isOpen) this.#socket.send(JSON.stringify(message));
+    if (!this.isOpen) return logSignal('skipped', message);
+    this.#socket.send(JSON.stringify(message));
+    logSignal('sent', message);
   }
 
   subscribe(callbacks: SignalingCallbacks) {
@@ -215,7 +234,6 @@ class WebSocketSignaling implements SignalingChannel {
 
   reconnect() {
     this.close();
-    logDiagnostic('signaling', { event: 'reopening after network change' });
     this.#socket = this.#open();
   }
 
@@ -228,9 +246,15 @@ class WebSocketSignaling implements SignalingChannel {
   }
 
   #open() {
+    const startedAt = performance.now();
+    logDiagnostic('signaling', { event: 'opening', retry: this.#retries });
     const socket = new WebSocket(this.#url);
     socket.onopen = () => {
-      if (this.#hasOpened) logDiagnostic('signaling', { event: 'reconnected' });
+      logDiagnostic('signaling', {
+        event: this.#hasOpened ? 'reconnected' : 'opened',
+        retry: this.#retries,
+        elapsedMs: Math.round(performance.now() - startedAt),
+      });
       this.#hasOpened = true;
       this.#retries = 0;
       this.#callbacks?.onOpen();
@@ -252,14 +276,24 @@ class WebSocketSignaling implements SignalingChannel {
   #handleClose(code: number) {
     const delay = RECONNECT_DELAYS_MS[this.#retries];
     if (!this.#hasOpened || code === CLOSE_CODE_INVALID_ROOM || !delay) {
-      logDiagnostic('signaling', { event: 'closed', code });
+      logDiagnostic('signaling', {
+        event: 'closed',
+        code,
+        retries: this.#retries,
+        hadOpened: this.#hasOpened,
+      });
       const isRoomFull = !this.#hasOpened && code === CLOSE_CODE_ROOM_FULL;
       return this.#callbacks?.onClose(
         isRoomFull ? 'room-full' : 'disconnected',
       );
     }
     this.#retries += 1;
-    logDiagnostic('signaling', { event: 'reconnecting', code, delay });
+    logDiagnostic('signaling', {
+      event: 'reconnecting',
+      code,
+      delay,
+      retry: this.#retries,
+    });
     this.#retryTimer = setTimeout(() => {
       this.#socket = this.#open();
     }, delay);

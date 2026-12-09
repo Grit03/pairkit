@@ -110,6 +110,10 @@ export class PeerConnection {
     };
     connection.oniceconnectionstatechange = () =>
       logDiagnostic('ice', { state: connection.iceConnectionState });
+    connection.onicegatheringstatechange = () =>
+      logDiagnostic('ice', { gathering: connection.iceGatheringState });
+    connection.onicecandidateerror = ({ errorCode }) =>
+      logDiagnostic('ice', { event: 'candidate error', errorCode });
     this.#stopStats = startStatsSampler(connection, {
       sourceOfMid: (mid) => this.#sourceOfMid(mid),
       labelRemoteTrack,
@@ -140,6 +144,12 @@ export class PeerConnection {
         await this.#receiveDescription(signal.description, reply);
       else await this.#receiveCandidate(signal.candidate);
     } catch (error) {
+      logDiagnostic('negotiation', {
+        event: 'receive failed',
+        message:
+          signal.type === 'description' ? signal.description.type : signal.type,
+        signalingState: this.#connection.signalingState,
+      });
       console.error(error);
     }
   }
@@ -189,7 +199,10 @@ export class PeerConnection {
   // the new offer is made here instead.
   // https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-restartice
   restartIce() {
-    logDiagnostic('connection', { event: 'restarting ice' });
+    logDiagnostic('connection', {
+      event: 'restarting ice',
+      signalingState: this.#connection.signalingState,
+    });
     this.#connection.restartIce();
     if (this.#connection.signalingState === 'have-local-offer')
       void this.#offer();
@@ -253,6 +266,10 @@ export class PeerConnection {
       this.#isMakingOffer = true;
       await this.#setLocalDescription(this.#sendSignal);
     } catch (error) {
+      logDiagnostic('negotiation', {
+        event: 'offer failed',
+        signalingState: this.#connection.signalingState,
+      });
       console.error(error);
     } finally {
       this.#isMakingOffer = false;

@@ -94,6 +94,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
   #awaitingRestartReply = false;
   #probeTimer: ReturnType<typeof setTimeout> | undefined;
   #recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+  #recoveryStartedAt: number | undefined;
   #disconnectReason: DisconnectReason | null = null;
   #signaling: SignalingChannel | null = null;
   #name = '';
@@ -123,6 +124,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
     this.#name = roomCode;
     window.addEventListener('beforeunload', this.#leaveOnUnload);
     window.addEventListener('online', this.#handleOnline);
+    window.addEventListener('offline', this.#handleOffline);
     // Camera and mic are not needed to join: they start off and are published
     // when the user turns them on (see LocalParticipant.publishTrack).
     const videoCodecs = await getPreferredVideoCodecs().catch(
@@ -152,6 +154,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
         if (reason === 'room-full') return this.#disconnect('room-full');
         this.#signaling = null;
         const participant = this.#remoteParticipant;
+        this.#logRecovery('signaling unavailable');
         if (!participant?.hasConnected)
           return this.#disconnect('signaling-lost');
         if (participant.connectionState !== 'connected')
@@ -170,13 +173,16 @@ export class Room extends Emitter<RoomEventCallbacks> {
   // 'bye' sent from 'pagehide' never reaches them.
   #leaveOnUnload = () => this.disconnect();
 
+  #handleOffline = () => this.#logRecovery('browser offline');
+
   #handleOnline = () => {
+    this.#logRecovery('browser online');
     const participant = this.#remoteParticipant;
     if (
       participant?.hasConnected &&
       participant.connectionState !== 'connected'
     )
-      this.#reconnectSignaling();
+      this.#reconnectSignaling('browser online');
   };
 
   #disconnect(reason: DisconnectReason) {
@@ -184,6 +190,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
     this.#disconnectReason = reason;
     window.removeEventListener('beforeunload', this.#leaveOnUnload);
     window.removeEventListener('online', this.#handleOnline);
+    window.removeEventListener('offline', this.#handleOffline);
     logDiagnostic('room', { event: 'left', reason });
     // 'bye' goes over the data channel before signaling closes.
     this.#removeRemoteParticipant();
@@ -208,7 +215,8 @@ export class Room extends Emitter<RoomEventCallbacks> {
     if (payload.type === 'ice-restart-probe')
       return this.#send({ type: 'ice-restart-ready' });
     if (payload.type === 'ice-restart-ready') {
-      if (!this.#awaitingRestartReply || !this.isSignalingOpen) return;
+      if (!this.#awaitingRestartReply || !this.isSignalingOpen)
+        return this.#logRecovery('unexpected restart reply');
       this.#cancelProbe();
       return participant.restartIce();
     }
@@ -247,8 +255,10 @@ export class Room extends Emitter<RoomEventCallbacks> {
       onLeft: () => this.#removeRemoteParticipant(),
       onConnectionStateChanged: (state) => {
         if (this.#remoteParticipant !== participant) return;
-        if (state === 'connected') this.#clearRecovery();
-        else if (participant.hasConnected) {
+        if (state === 'connected') {
+          if (this.isRecovering) this.#logRecovery('media recovered');
+          this.#clearRecovery();
+        } else if (participant.hasConnected) {
           if (!this.#signaling) return this.#disconnect('network-lost');
           if (state === 'failed') this.#handleMediaFailure();
         }
@@ -264,20 +274,23 @@ export class Room extends Emitter<RoomEventCallbacks> {
     // ICE can fail again while an unanswered offer waits on a stale socket.
     // Keep the original deadline so a peer-joined can still resume the call.
     if (this.isRecovering) return;
-    this.#recoveryTimer = setTimeout(
-      () => this.#disconnect('network-lost'),
-      CALL_RECOVERY_TIMEOUT_MS,
-    );
+    this.#recoveryStartedAt = performance.now();
+    this.#logRecovery('started');
+    this.#recoveryTimer = setTimeout(() => {
+      this.#logRecovery('deadline reached');
+      this.#disconnect('network-lost');
+    }, CALL_RECOVERY_TIMEOUT_MS);
     // Wi-Fi to hotspot can leave the browser online throughout. Try a fresh
     // socket once if signaling still hasn't reached the peer on the new route.
     this.#probeTimer = setTimeout(
-      () => this.#reconnectSignaling(),
+      () => this.#reconnectSignaling('probe timeout'),
       RESTART_PROBE_TIMEOUT_MS,
     );
     this.#probeForRestart();
   }
 
-  #reconnectSignaling() {
+  #reconnectSignaling(reason: 'probe timeout' | 'browser online') {
+    this.#logRecovery('reopen signaling', reason);
     this.#cancelProbe();
     this.#signaling?.reconnect();
   }
@@ -285,6 +298,21 @@ export class Room extends Emitter<RoomEventCallbacks> {
   #probeForRestart() {
     this.#awaitingRestartReply = this.isSignalingOpen;
     if (this.#awaitingRestartReply) this.#send({ type: 'ice-restart-probe' });
+    else this.#logRecovery('probe deferred');
+  }
+
+  #logRecovery(event: string, reason?: string) {
+    logDiagnostic('recovery', {
+      event,
+      reason,
+      media: this.#remoteParticipant?.connectionState,
+      socketOpen: this.isSignalingOpen,
+      awaitingReply: this.#awaitingRestartReply,
+      elapsedMs:
+        this.#recoveryStartedAt === undefined
+          ? undefined
+          : Math.round(performance.now() - this.#recoveryStartedAt),
+    });
   }
 
   #cancelProbe() {
@@ -296,6 +324,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
     this.#cancelProbe();
     clearTimeout(this.#recoveryTimer);
     this.#recoveryTimer = undefined;
+    this.#recoveryStartedAt = undefined;
   }
 
   #removeRemoteParticipant() {
