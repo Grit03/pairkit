@@ -146,10 +146,17 @@ export class LocalParticipant {
   }
 
   // Disabling a track sends silence/black frames: no renegotiation needed.
+  // A camera turned off is closed instead: a disabled one keeps capturing,
+  // encoding black frames and painting them (measured: nearly the CPU of a
+  // camera that is on). Turning it on opens it again (publishTrack).
   // Returns false when nothing is published yet (publishTrack first).
   setTrackEnabled(source: DeviceSource, enabled: boolean) {
     const track = this.#tracks.get(source);
     if (!track) return false;
+    if (source === 'camera' && !enabled) {
+      this.unpublishTrack(source);
+      return true;
+    }
     track.enabled = enabled;
     this.#listeners.onTrackMuteChanged(source, !enabled);
     return true;
