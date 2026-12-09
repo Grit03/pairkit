@@ -14,12 +14,21 @@ const config: ForgeConfig = {
     // Re-sign after packaging edits Info.plist; macOS silently refuses the
     // camera prompt for an app whose signature no longer matches.
     // https://www.electronforge.io/guides/code-signing/code-signing-macos
-    // '-' is an ad-hoc signature, fine on this Mac only. Hardened
-    // Runtime is off because ad-hoc code has no Team ID, so library validation
-    // would refuse to load Electron Framework. Use a Developer ID identity with
-    // hardenedRuntime on (+ notarization) before distributing.
+    // Signed with a self-signed certificate kept in the login keychain (and as
+    // a secret in CI). Every build signed with it gets the same designated
+    // requirement, so the macOS updater accepts the next version and the
+    // camera, mic and screen recording grants carry over. An ad-hoc signature
+    // ('-') changed it on every build. The certificate must never change:
+    // installed apps reject updates signed with another one.
+    // identityValidation is off because macOS does not trust a self-signed
+    // certificate, so it is not listed as a valid identity.
+    // Hardened Runtime is off because self-signed code has no Team ID, so
+    // library validation would refuse to load Electron Framework. Use a
+    // Developer ID identity with hardenedRuntime on (+ notarization) before
+    // distributing to users outside the team.
+    // https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements
     osxSign: {
-      identity: '-',
+      identity: 'PairKit Self-Signed',
       identityValidation: false,
       optionsForFile: () => ({ hardenedRuntime: false }),
     },
