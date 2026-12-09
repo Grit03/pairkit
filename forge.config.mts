@@ -3,6 +3,7 @@ import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
 import { MakerDeb } from '@electron-forge/maker-deb';
 import { MakerRpm } from '@electron-forge/maker-rpm';
+import { PublisherGitHub } from '@electron-forge/publisher-github';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
@@ -46,6 +47,15 @@ const config: ForgeConfig = {
     new MakerZIP({}, ['darwin', 'win32']),
     new MakerRpm({}),
     new MakerDeb({}),
+  ],
+  // `npm run release` uploads the made files to the GitHub Release tagged
+  // v<version> (made by release-please), where the app's updater finds them.
+  // A missing Release is created as a draft, which the updater ignores.
+  // https://www.electronforge.io/config/publishers/github
+  publishers: [
+    new PublisherGitHub({
+      repository: { owner: 'Grit03', name: 'pairkit' },
+    }),
   ],
   plugins: [
     new VitePlugin({
