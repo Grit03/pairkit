@@ -1,6 +1,6 @@
-# Builds the Windows installer (Squirrel Setup.exe).
-# Only Setup.exe is uploaded: it already contains the full nupkg, and the
-# nupkg/RELEASES pair is only for an update feed, which the app doesn't use yet.
+# Checks that the Windows installer (Squirrel Setup.exe) still builds when a
+# PR changes the build setup. Nothing is uploaded: test PCs get new builds
+# from GitHub Releases (release.yml) through the app's updater.
 # Squirrel only builds on Windows (or Linux with mono and wine), so it runs here.
 # https://www.electronforge.io/config/makers/squirrel.windows
 name: Windows build
@@ -13,6 +13,11 @@ on:
       - package.json
       - package-lock.json
       - .github/workflows/windows.yml
+
+# A newer push to the same PR cancels the build still going.
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   make:
@@ -28,10 +33,3 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run make -- --platform win32 --arch x64 --targets @electron-forge/maker-squirrel
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pairkit-windows-x64
-          path: out/make/squirrel.windows/x64/*Setup.exe
-          if-no-files-found: error
-          # Setup.exe is already compressed; zipping it again only costs time.
-          compression-level: 0

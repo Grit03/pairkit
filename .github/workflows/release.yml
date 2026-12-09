@@ -25,5 +25,36 @@ permissions:
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v5
+        id: release
+
+  # Builds the Windows installer and uploads Setup.exe, RELEASES and the nupkg
+  # to the Release just created, where the app's updater finds them.
+  # Runs here, not in a workflow on `release` or tag pushes: a Release or tag
+  # made with GITHUB_TOKEN does not start other workflows.
+  # https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication#using-the-github_token-in-a-workflow
+  windows:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: windows-latest
+    env:
+      # Baked into the renderer at build time (not a secret).
+      VITE_SIGNALING_URL: wss://pairkit-signaling.fly.dev
+      # Read by the GitHub publisher in forge.config.mts.
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Squirrel only: its Setup.exe is what the updater matches as the
+      # Windows asset, and RELEASES lists the nupkg it downloads.
+      - run: npm run release -- --platform win32 --arch x64 --targets @electron-forge/maker-squirrel
