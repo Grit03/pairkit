@@ -49,16 +49,19 @@ export const getTiles = ({
 
 // The tile on the stage, or null when every tile is the same size.
 // Their screen is the default: in a pair call it is what you are there to
-// look at. Your own screen never is: with the whole screen shared, the call
-// window would show itself inside itself, smaller every frame.
+// look at. Without it, your own screen is: you shared it to talk about it.
 export const getFocusedTile = (
-  { hasTheirScreen, isMini }: SharingState,
+  { hasTheirScreen, hasMyScreen, isMini }: SharingState,
   tiles: TileId[],
   pin: TilePin,
 ): TileId | null => {
-  const defaultTile = hasTheirScreen ? 'their-screen' : 'their-camera';
-  // The mini window has room for one video only: the default one.
-  if (isMini) return defaultTile;
+  // The mini window has room for one video only, and shows no own screen.
+  if (isMini) return hasTheirScreen ? 'their-screen' : 'their-camera';
   if (pin === 'grid') return null;
+  const defaultTile = hasTheirScreen
+    ? 'their-screen'
+    : hasMyScreen
+      ? 'my-screen'
+      : 'their-camera';
   return tiles.find((tile) => tile === pin) ?? defaultTile;
 };
