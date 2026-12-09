@@ -87,14 +87,57 @@ const STYLE = `
   [hidden] { display: none !important; }
   button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
   button:focus-visible { outline: 2px solid #8196ee; outline-offset: 2px; }
-  .call {
-    display: flex; flex-direction: column;
-    width: 100%; aspect-ratio: 16 / 10; margin-left: auto;
-    overflow: hidden; border: 1px solid var(--glass-border); border-radius: 12px;
-    background: var(--stage); box-shadow: 0 24px 64px rgb(0 0 0 / 0.5);
-    transition: width 0.3s;
+  /* The screen the window sits on. It keeps its size in the mini window,
+     where the desktop shows around the floating call. */
+  .desktop {
+    position: relative; aspect-ratio: 16 / 10; container-type: size;
+    overflow: hidden; border-radius: 12px; box-shadow: 0 24px 64px rgb(0 0 0 / 0.5);
   }
-  .call[data-mini='true'] { width: min(320px, 100%); }
+  .wallpaper {
+    position: absolute; inset: 0; opacity: 0; transition: opacity 0.3s;
+    background:
+      radial-gradient(ellipse at 20% 110%, #e9a6c8 0%, transparent 55%),
+      radial-gradient(ellipse at 90% 90%, #f3c58f 0%, transparent 50%),
+      radial-gradient(ellipse at 70% 10%, #5c73d4 0%, transparent 60%),
+      linear-gradient(160deg, #26306b, #6a5bb5 55%, #c27fb5);
+  }
+  .desktop[data-mini='true'] .wallpaper { opacity: 1; }
+  .menubar {
+    display: flex; align-items: center; gap: 16px; height: 26px; padding: 0 14px;
+    background: rgb(20 22 40 / 0.35); backdrop-filter: blur(20px);
+    font-size: 12px; color: #fff; white-space: nowrap; user-select: none;
+  }
+  .menubar b { font-weight: 700; }
+  .menubar time { margin-left: auto; }
+  .work-window {
+    position: absolute; left: 6%; top: 12%; width: 60%; aspect-ratio: 16 / 9;
+    overflow: hidden; border-radius: 10px; box-shadow: 0 16px 40px rgb(0 0 0 / 0.4);
+  }
+  .dock {
+    position: absolute; left: 50%; bottom: 8px; translate: -50% 0;
+    display: flex; gap: 8px; padding: 6px 8px; border-radius: 16px;
+    border: 1px solid rgb(255 255 255 / 0.25);
+    background: rgb(255 255 255 / 0.2); backdrop-filter: blur(20px);
+  }
+  .dock i, .dock img { width: 34px; height: 34px; border-radius: 9px; }
+  .dock i:nth-child(1) { background: linear-gradient(#6ec3ff, #1f7ae0); }
+  .dock i:nth-child(2) { background: linear-gradient(#ffd56a, #f29b28); }
+  .dock i:nth-child(3) { background: linear-gradient(#7ae58c, #27b24a); }
+  .dock i:nth-child(4) { background: linear-gradient(#3a3f52, #1b1e2b); }
+  .call {
+    position: absolute; right: 0; bottom: 0; width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    overflow: hidden; border: 1px solid var(--glass-border); border-radius: 12px;
+    background: var(--stage);
+    transition: width 0.3s, height 0.3s, right 0.3s, bottom 0.3s;
+  }
+  /* The mini window: a 16:9 call floating above the dock, bottom right. */
+  .call[data-mini='true'] {
+    --mini-width: max(200px, 34cqw);
+    right: 16px; bottom: 64px;
+    width: var(--mini-width); height: calc(var(--mini-width) * 9 / 16);
+    box-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+  }
   .call-header {
     position: relative; flex: none; display: flex; align-items: center;
     justify-content: space-between; gap: 12px; height: 45px; padding: 0 12px;
@@ -243,7 +286,10 @@ const STYLE = `
     background: #4e64c2; color: #fff; font-weight: 600;
   }
   @container (max-width: 560px) {
-    .call { aspect-ratio: 3 / 4; }
+    .desktop { aspect-ratio: 3 / 4; }
+    .call[data-mini='true'] { --mini-width: 64cqw; right: 12px; }
+    .work-window { width: 88%; }
+    .menubar span:nth-of-type(n + 3) { display: none; }
     .call-header-title, .call-timer { display: none; }
     .traffic { margin-right: 4px; }
     .room-code { white-space: nowrap; }
@@ -264,6 +310,15 @@ const STYLE = `
 const focusButton = (tile, label) =>
   `<button type="button" class="tile-focus" data-action="focus" data-tile="${tile}"
     aria-label="${label} 크게 보기" title="${label} 크게 보기"></button>`;
+
+const clock = () =>
+  new Intl.DateTimeFormat('ko', {
+    month: 'short',
+    day: 'numeric',
+    weekday: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date());
 
 const pad = (value) => String(value).padStart(2, '0');
 
@@ -295,6 +350,14 @@ class SailusCallPreview extends HTMLElement {
     const root = this.attachShadow({ mode: 'open' });
     root.innerHTML = `
       <style>${STYLE}</style>
+      <div class="desktop">
+      <div class="wallpaper" aria-hidden="true">
+        <div class="menubar"><b>Sailus</b><span>파일</span><span>편집</span><span>보기</span>
+          <span>윈도우</span><time>${clock()}</time></div>
+        <div class="work-window">${screen()}</div>
+        <div class="dock"><i></i><i></i><i></i><i></i>
+          <img src="${new URL('favicon.svg', import.meta.url)}" alt=""></div>
+      </div>
       <div class="call" role="group" aria-label="Sailus 통화 화면 예시">
         <header class="call-header">
           <div class="call-header-start">
@@ -348,6 +411,7 @@ class SailusCallPreview extends HTMLElement {
           <div class="ended">통화가 끝났어요
             <button type="button" data-action="restart">다시 보기</button></div>
         </div>
+      </div>
       </div>`;
     root.addEventListener('click', (event) => {
       const button = event.target.closest('[data-action]');
@@ -422,6 +486,7 @@ class SailusCallPreview extends HTMLElement {
         : 'default';
     this.#placeTiles(isSharing && !grid ? focused : null);
     call.dataset.mini = mini;
+    root.querySelector('.desktop').dataset.mini = mini;
     call.dataset.ended = ended;
     root.querySelector('.self-view').dataset.cameraOff = !camera;
     root.querySelector('[data-muted]').innerHTML = mic ? '' : icon('micOff');
