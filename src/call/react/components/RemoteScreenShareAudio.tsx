@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { usePlaybackVolume } from '../hooks/usePlaybackVolume';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
 
 // The sound of their shared screen. Played here, outside the tiles, because
@@ -7,6 +8,7 @@ import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
 export function RemoteScreenShareAudio() {
   const { screenShareStream } = useRemoteParticipant();
   const audioRef = useRef<HTMLAudioElement>(null);
+  const volume = usePlaybackVolume('screenShare');
   const audioStream = useMemo(() => {
     const tracks = screenShareStream?.getAudioTracks() ?? [];
     return tracks.length ? new MediaStream(tracks) : null;
@@ -20,6 +22,10 @@ export function RemoteScreenShareAudio() {
       audio.srcObject = null;
     };
   }, [audioStream]);
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = volume;
+  }, [volume]);
 
   return <audio ref={audioRef} autoPlay hidden />;
 }

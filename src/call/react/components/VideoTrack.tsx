@@ -5,6 +5,8 @@ type VideoTrackProps = {
   stream: MediaStream | null;
   className: string;
   muted?: boolean;
+  // 0 to 1, for a video whose sound plays (their camera, with their voice).
+  volume?: number;
   // Pass one when the parent also needs the element (e.g. adaptive stream).
   videoRef?: RefObject<HTMLVideoElement | null>;
   // Names this video in the call stats' painted-frame counts.
@@ -16,6 +18,7 @@ export function VideoTrack({
   stream,
   className,
   muted,
+  volume,
   videoRef,
   watchLabel,
 }: VideoTrackProps) {
@@ -46,6 +49,11 @@ export function VideoTrack({
       video.srcObject = null;
     };
   }, [ref, stream]);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (video && volume !== undefined) video.volume = volume;
+  }, [ref, volume]);
 
   return (
     <video

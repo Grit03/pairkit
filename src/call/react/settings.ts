@@ -81,3 +81,20 @@ export const loadViewMode = (): ViewMode => {
 
 export const saveViewMode = (mode: ViewMode) =>
   writeSetting(VIEW_MODE_KEY, mode);
+
+// How loud each of their sounds plays here, 0 to 1 like
+// HTMLMediaElement.volume. Full by default: as they send it.
+export type PlaybackSource = 'voice' | 'screenShare';
+
+const PLAYBACK_VOLUME_KEYS: Record<PlaybackSource, string> = {
+  voice: 'sailus:voice-volume',
+  screenShare: 'sailus:screen-share-volume',
+};
+
+export const loadPlaybackVolume = (source: PlaybackSource) => {
+  const saved = Number(readSetting(PLAYBACK_VOLUME_KEYS[source]) ?? 1);
+  return Number.isFinite(saved) ? Math.min(Math.max(saved, 0), 1) : 1;
+};
+
+export const savePlaybackVolume = (source: PlaybackSource, volume: number) =>
+  writeSetting(PLAYBACK_VOLUME_KEYS[source], String(volume));
