@@ -26,11 +26,6 @@ type ReceivedTrack = { track: MediaStreamTrack; streamId: string };
 // How long we wait for them to close after our 'bye' before closing anyway.
 const BYE_TIMEOUT_MS = 500;
 
-// A failed connection gets an ICE restart this often, this many times, and
-// is given up after the last one.
-const ICE_RESTART_INTERVAL_MS = 10_000;
-const MAX_ICE_RESTARTS = 3;
-
 // The other person in the 1:1 call and the media connection to them.
 export class RemoteParticipant {
   readonly identity: string;
@@ -38,7 +33,6 @@ export class RemoteParticipant {
   readonly #sendSignal: (signal: PeerSignal) => void;
   readonly #onTracksChanged: () => void;
   readonly #onLeft: () => void;
-  readonly #onConnectionStateChanged: (state: RTCPeerConnectionState) => void;
   #receivedTracks: ReceivedTrack[] = [];
   readonly #local: LocalParticipant;
   // null until their first 'device-state' message. Its screenStreamId is
@@ -48,15 +42,10 @@ export class RemoteParticipant {
   #stream: MediaStream | null = null;
   #screenShareStream: MediaStream | null = null;
   #connectionState: RTCPeerConnectionState = 'new';
-  // The media connection came up at least once. From then on the call no
-  // longer needs signaling.
+  // Distinguishes a dropped call from its first negotiation.
   #hasConnected = false;
   // They said 'bye': nothing to tell them or wait for when we close.
   #hasLeft = false;
-  // Set while a failed connection is being restarted.
-  #restartTimer: ReturnType<typeof setTimeout> | undefined;
-  #restartCount = 0;
-  #hasGivenUp = false;
   readonly #displayedVideoHeights = new Map<VideoSource, number | null>();
 
   constructor({
@@ -73,7 +62,6 @@ export class RemoteParticipant {
     this.#sendSignal = sendSignal;
     this.#onTracksChanged = onTracksChanged;
     this.#onLeft = onLeft;
-    this.#onConnectionStateChanged = onConnectionStateChanged;
     this.#local = localParticipant;
     this.#connection = new PeerConnection({
       localTracks: localParticipant.tracks,
@@ -101,10 +89,7 @@ export class RemoteParticipant {
           // arrived, so the call state goes again (it only overwrites).
           if (this.#hasConnected && wasDown) this.#sendCallState();
           this.#hasConnected = true;
-          this.#stopRestarting();
         }
-        if (state === 'failed' && !this.#restartTimer && !this.#hasGivenUp)
-          this.#restartIce();
         onConnectionStateChanged(state);
       },
     });
@@ -114,7 +99,7 @@ export class RemoteParticipant {
     channel.onopen = () => this.#sendCallState();
     channel.onmessage = ({ data }) => {
       const message = readPeerMessage(data);
-      if (message) this.handleMessage(message);
+      if (message) this.#handleMessage(message);
     };
   }
 
@@ -143,11 +128,6 @@ export class RemoteParticipant {
 
   get hasConnected() {
     return this.#hasConnected;
-  }
-
-  // The connection failed and an ICE restart may still bring it back.
-  get isRestarting() {
-    return this.#restartTimer !== undefined;
   }
 
   // Their first 'device-state' arrived: what we show for them is right.
@@ -181,8 +161,17 @@ export class RemoteParticipant {
     if (source === 'screen_share') this.sendDeviceState();
   }
 
-  // From signaling (negotiation only) or the data channel.
-  handleMessage(payload: PeerMessage) {
+  restartIce() {
+    this.#connection.restartIce();
+  }
+
+  // Reply on the socket the offer arrived on. The peer may have lost P2P
+  // before our browser notices it.
+  receiveSignal(signal: PeerSignal) {
+    void this.#connection.receiveSignal(signal, this.#sendSignal);
+  }
+
+  #handleMessage(payload: PeerMessage) {
     if (payload.type !== 'description' && payload.type !== 'candidate')
       logDiagnostic('peer message received', payload);
     switch (payload.type) {
@@ -214,7 +203,6 @@ export class RemoteParticipant {
   // Says 'bye' first when the channel is open, so they leave the call at
   // once instead of waiting to notice the connection is gone.
   close() {
-    clearTimeout(this.#restartTimer);
     const channel = this.#connection.dataChannel;
     channel.onopen = null;
     channel.onmessage = null;
@@ -257,31 +245,6 @@ export class RemoteParticipant {
       (!isNegotiation || this.#connection.isConnected);
     if (canUseChannel) return channel.send(JSON.stringify(message));
     if (isNegotiation) this.#sendSignal(message);
-  }
-
-  // Whichever side sees 'failed' restarts ICE: if both offer at once, perfect
-  // negotiation settles it. Counted on a clock, since an offer that gets no
-  // answer leaves the state at 'failed' with no new event.
-  #restartIce() {
-    if (this.#restartCount === MAX_ICE_RESTARTS) {
-      this.#restartTimer = undefined;
-      this.#hasGivenUp = true;
-      // Same state, but now shown as failed for good.
-      return this.#onConnectionStateChanged(this.#connectionState);
-    }
-    this.#restartCount += 1;
-    this.#connection.restartIce();
-    this.#restartTimer = setTimeout(
-      () => this.#restartIce(),
-      ICE_RESTART_INTERVAL_MS,
-    );
-  }
-
-  #stopRestarting() {
-    clearTimeout(this.#restartTimer);
-    this.#restartTimer = undefined;
-    this.#restartCount = 0;
-    this.#hasGivenUp = false;
   }
 
   // Rebuilt only when the set of tracks changes, so React re-attaches a

@@ -42,8 +42,21 @@ export type PresenceEvent =
 // they should leave instead of waiting for us.
 export type Busy = { type: 'busy' };
 
-export type OutgoingSignal = (PeerSignal | Busy) & { senderId: string };
-export type SignalMessage = (PeerSignal | Busy | PresenceEvent) & {
+// A round trip on signaling before creating an ICE restart offer. OPEN can
+// still describe a dead socket until the browser delivers its close event.
+export type RecoverySignal =
+  | { type: 'ice-restart-probe' }
+  | { type: 'ice-restart-ready' };
+
+export type OutgoingSignal = (PeerSignal | Busy | RecoverySignal) & {
+  senderId: string;
+};
+export type SignalMessage = (
+  | PeerSignal
+  | Busy
+  | RecoverySignal
+  | PresenceEvent
+) & {
   senderId: string;
 };
 
@@ -109,6 +122,8 @@ const isSignalMessage = (value: unknown): value is SignalMessage =>
   (value.type === 'peer-joined' ||
     value.type === 'peer-socket-closed' ||
     value.type === 'busy' ||
+    value.type === 'ice-restart-probe' ||
+    value.type === 'ice-restart-ready' ||
     isPeerSignal(value));
 
 const parseJson = (text: string): unknown => {

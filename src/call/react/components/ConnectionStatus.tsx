@@ -26,6 +26,7 @@ const STATUS_VIEWS: Record<CallStatus, StatusView | null> = {
     tone: 'idle',
   },
   'client-initiated': null,
+  'network-lost': null,
   'room-full': {
     icon: UsersRound,
     title: '이미 두 명이 통화 중인 방이에요',
