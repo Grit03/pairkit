@@ -137,6 +137,27 @@
           transparent
         );
       }
+      .title {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(14px, 2.5vw, 20px);
+      }
+      .hero-icon {
+        width: clamp(48px, 9vw, 72px);
+        height: auto;
+        filter: drop-shadow(0 12px 32px rgb(92 115 212 / 0.45));
+      }
+      .icon {
+        flex-shrink: 0;
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
       .badges {
         display: flex;
         flex-wrap: wrap;
@@ -198,8 +219,17 @@
         border-color: var(--brand-mid);
       }
       .card h2 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
         margin: 0;
         font-size: 1.15rem;
+      }
+      .card h2 .icon {
+        width: 22px;
+        height: 22px;
+        fill: currentColor;
+        stroke: none;
       }
       .card p {
         margin: 4px 0 20px;
@@ -208,7 +238,10 @@
         font-size: 0.8rem;
       }
       .button {
-        display: block;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
         padding: 11px 16px;
         border-radius: 8px;
         background: var(--brand-primary);
@@ -241,7 +274,7 @@
       }
       .features {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
         gap: 12px;
       }
       .feature {
@@ -249,6 +282,16 @@
         background: var(--surface);
         border: 1px solid var(--line);
         border-radius: 12px;
+      }
+      .feature-icon {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        margin-bottom: 12px;
+        border-radius: 10px;
+        background: rgb(92 115 212 / 0.16);
+        color: var(--accent);
       }
       .feature strong {
         display: block;
@@ -325,6 +368,48 @@
     </style>
   </head>
   <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <!-- OS logos from Simple Icons (CC0) -->
+      <symbol id="i-apple" viewBox="0 0 24 24">
+        <path
+          d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"
+        />
+      </symbol>
+      <symbol id="i-windows" viewBox="0 0 24 24">
+        <path
+          d="M0,0H11.377V11.372H0ZM12.623,0H24V11.372H12.623ZM0,12.623H11.377V24H0Zm12.623,0H24V24H12.623"
+        />
+      </symbol>
+      <!-- Line icons from Lucide (ISC), the icon set the app itself uses -->
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M12 15V3" />
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <path d="m7 10 5 5 5-5" />
+      </symbol>
+      <symbol id="i-p2p" viewBox="0 0 24 24">
+        <path d="M8 3 4 7l4 4" />
+        <path d="M4 7h16" />
+        <path d="m16 21 4-4-4-4" />
+        <path d="M20 17H4" />
+      </symbol>
+      <symbol id="i-share" viewBox="0 0 24 24">
+        <path d="m9 10 3-3 3 3" />
+        <path d="M12 13V7" />
+        <rect width="20" height="14" x="2" y="3" rx="2" />
+        <path d="M12 17v4" />
+        <path d="M8 21h8" />
+      </symbol>
+      <symbol id="i-mini" viewBox="0 0 24 24">
+        <path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4" />
+        <rect width="10" height="7" x="12" y="13" rx="2" />
+      </symbol>
+      <symbol id="i-update" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+        <path d="M21 3v5h-5" />
+        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+        <path d="M8 16H3v5" />
+      </symbol>
+    </svg>
     <header>
       <div class="wrap">
         <a class="logo" href="#">
@@ -349,7 +434,16 @@
           <span class="badge">license <b>MIT</b></span>
           <span class="badge">built with <b>Electron + React</b></span>
         </div>
-        <h1>Sailus</h1>
+        <div class="title">
+          <img
+            class="hero-icon"
+            src="favicon.svg"
+            width="72"
+            height="72"
+            alt=""
+          />
+          <h1>Sailus</h1>
+        </div>
         <p class="lead">
           두 사람이 바로 연결되는 오픈소스 1:1 화상 통화 데스크톱 앱. 화면
           공유와 떠 있는 미니 창을 지원합니다.
@@ -357,23 +451,29 @@
 
         <div class="downloads">
           <div class="card">
-            <h2>macOS</h2>
+            <h2>
+              <svg class="icon"><use href="#i-apple" /></svg>macOS
+            </h2>
             <p>Apple Silicon · .zip</p>
             <a
               class="button"
               id="download-mac"
               href="https://github.com/Grit03/pairkit/releases/latest"
-              >macOS용 다운로드</a
+              ><svg class="icon"><use href="#i-download" /></svg>macOS용
+              다운로드</a
             >
           </div>
           <div class="card">
-            <h2>Windows</h2>
+            <h2>
+              <svg class="icon"><use href="#i-windows" /></svg>Windows
+            </h2>
             <p>Windows 10+ · x64 · Setup.exe</p>
             <a
               class="button"
               id="download-win"
               href="https://github.com/Grit03/pairkit/releases/latest"
-              >Windows용 다운로드</a
+              ><svg class="icon"><use href="#i-download" /></svg>Windows용
+              다운로드</a
             >
           </div>
         </div>
@@ -384,18 +484,30 @@
         <h2>필요한 것만 담았습니다</h2>
         <div class="features">
           <div class="feature">
+            <div class="feature-icon">
+              <svg class="icon"><use href="#i-p2p" /></svg>
+            </div>
             <strong>P2P 연결</strong>
             <span>WebRTC로 두 사람을 직접 연결합니다.</span>
           </div>
           <div class="feature">
+            <div class="feature-icon">
+              <svg class="icon"><use href="#i-share" /></svg>
+            </div>
             <strong>화면 공유</strong>
             <span>컴퓨터 소리까지 함께 공유합니다.</span>
           </div>
           <div class="feature">
+            <div class="feature-icon">
+              <svg class="icon"><use href="#i-mini" /></svg>
+            </div>
             <strong>미니 창</strong>
             <span>다른 작업 위에 통화 창을 띄워 둡니다.</span>
           </div>
           <div class="feature">
+            <div class="feature-icon">
+              <svg class="icon"><use href="#i-update" /></svg>
+            </div>
             <strong>자동 업데이트</strong>
             <span>새 버전을 앱이 직접 받아 옵니다.</span>
           </div>
