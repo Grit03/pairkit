@@ -39,6 +39,7 @@
           'Pretendard', -apple-system, BlinkMacSystemFont,
           'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
         line-height: 1.65;
+        word-break: keep-all;
         -webkit-font-smoothing: antialiased;
       }
       a {
@@ -446,7 +447,7 @@
         </div>
         <p class="lead">
           두 사람이 바로 연결되는 오픈소스 1:1 화상 통화 데스크톱 앱. 화면
-          공유와 떠 있는 미니 창을 지원합니다.
+          공유와 떠 있는 미니 창(PiP)을 지원합니다.
         </p>
 
         <div class="downloads">
@@ -488,7 +489,10 @@
               <svg class="icon"><use href="#i-p2p" /></svg>
             </div>
             <strong>P2P 연결</strong>
-            <span>WebRTC로 두 사람을 직접 연결합니다.</span>
+            <span
+              >음성, 카메라, 화면이 서버를 거치지 않고 두 기기 사이를 바로
+              오갑니다. 통화 내용은 두 사람만 봅니다.</span
+            >
           </div>
           <div class="feature">
             <div class="feature-icon">
@@ -501,7 +505,7 @@
             <div class="feature-icon">
               <svg class="icon"><use href="#i-mini" /></svg>
             </div>
-            <strong>미니 창</strong>
+            <strong>미니 창 (PiP)</strong>
             <span>다른 작업 위에 통화 창을 띄워 둡니다.</span>
           </div>
           <div class="feature">
