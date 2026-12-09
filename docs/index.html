@@ -254,6 +254,23 @@
         background: var(--brand-mid);
         text-decoration: none;
       }
+      .button-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .button-row .button {
+        padding-inline: 8px;
+        white-space: nowrap;
+      }
+      .button.secondary {
+        background: transparent;
+        border: 1px solid var(--brand-mid);
+        color: var(--text);
+      }
+      .button.secondary:hover {
+        background: rgb(92 115 212 / 0.16);
+      }
 
       /* Sections */
       section {
@@ -455,14 +472,22 @@
             <h2>
               <svg class="icon"><use href="#i-apple" /></svg>macOS
             </h2>
-            <p>Apple Silicon · .zip</p>
-            <a
-              class="button"
-              id="download-mac"
-              href="https://github.com/Grit03/pairkit/releases/latest"
-              ><svg class="icon"><use href="#i-download" /></svg>macOS용
-              다운로드</a
-            >
+            <p>Intel · Apple Silicon · .zip</p>
+            <div class="button-row">
+              <a
+                class="button secondary"
+                id="download-mac-intel"
+                href="https://github.com/Grit03/pairkit/releases/latest"
+                ><svg class="icon"><use href="#i-download" /></svg>Intel</a
+              >
+              <a
+                class="button"
+                id="download-mac"
+                href="https://github.com/Grit03/pairkit/releases/latest"
+                ><svg class="icon"><use href="#i-download" /></svg>Apple
+                Silicon</a
+              >
+            </div>
           </div>
           <div class="card">
             <h2>
@@ -522,6 +547,11 @@
         <p class="eyebrow">Install · macOS</p>
         <h2>macOS에서 설치하기</h2>
         <ol class="steps">
+          <li>
+            Apple 메뉴의 <strong>이 Mac에 관하여</strong>에서 칩을 확인하고,
+            Apple M 시리즈면 <strong>Apple Silicon</strong>, Intel이면
+            <strong>Intel</strong> 버전을 내려받습니다.
+          </li>
           <li>내려받은 zip을 열면 <code>Sailus.app</code>이 나옵니다.</li>
           <li>
             <code>Sailus.app</code>을 <code>응용 프로그램</code> 폴더로
@@ -583,6 +613,7 @@
       // page.
       const assetPatterns = {
         'download-mac': /darwin-arm64.*\.zip$/i,
+        'download-mac-intel': /darwin-x64.*\.zip$/i,
         'download-win': /setup\.exe$/i,
       };
       const versionLabel = document.querySelector('#version b');
