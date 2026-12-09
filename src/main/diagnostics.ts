@@ -11,6 +11,7 @@ import {
 import type { LogLevel } from 'electron-log';
 import log from 'electron-log/main';
 import { open } from 'node:fs/promises';
+import { createFloodGate } from './floodGate';
 
 // Main-process half of diagnostics: one log file per computer, holding the
 // app's own events and everything the call window prints to its console.
@@ -144,15 +145,21 @@ export const setupDiagnosticsMain = (isAppUrl: (url: string) => boolean) => {
   app.on('web-contents-created', (_event, contents) => {
     if (contents.getType() !== 'window') return;
     const windowLog = log.scope(`window ${contents.id}`);
+    const gate = createFloodGate((skipped) =>
+      windowLog.warn('[log flood] skipped', JSON.stringify(skipped)),
+    );
     contents.on(
       'console-message',
       ({ level, message, sourceId, lineNumber }) => {
         // Where an error came from; other lines are clear on their own.
         const location =
           level === 'error' ? [`(${sourceId}:${lineNumber})`] : [];
-        windowLog[LOG_LEVEL_OF_CONSOLE[level]](message, ...location);
+        gate.pass(`${level} ${message}`, () =>
+          windowLog[LOG_LEVEL_OF_CONSOLE[level]](message, ...location),
+        );
       },
     );
+    contents.once('destroyed', gate.flush);
   });
 
   // The GPU state is only real once the GPU process has started: read at
