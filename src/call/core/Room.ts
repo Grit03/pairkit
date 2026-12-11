@@ -1,3 +1,4 @@
+import { toChatText, type ChatMessage } from './chat';
 import { Emitter } from './Emitter';
 import {
   isScreenShareSource,
@@ -41,6 +42,7 @@ export const RoomEvent = {
   TrackMuted: 'trackMuted',
   TrackUnmuted: 'trackUnmuted',
   MediaConnectionStateChanged: 'mediaConnectionStateChanged',
+  ChatMessagesChanged: 'chatMessagesChanged',
 } as const;
 
 export type RoomEventName = (typeof RoomEvent)[keyof typeof RoomEvent];
@@ -63,6 +65,8 @@ type RoomEventCallbacks = {
     state: RTCPeerConnectionState,
     participant: RemoteParticipant,
   ) => void;
+  // A message was sent or received: chatMessages has it at the end.
+  [RoomEvent.ChatMessagesChanged]: () => void;
 };
 
 // A 1:1 call room: finds the other person through signaling and keeps one
@@ -98,6 +102,8 @@ export class Room extends Emitter<RoomEventCallbacks> {
   #disconnectReason: DisconnectReason | null = null;
   #signaling: SignalingChannel | null = null;
   #name = '';
+  // Replaced, never changed in place, so a React read sees each update.
+  #chatMessages: readonly ChatMessage[] = [];
 
   // The room code.
   get name() {
@@ -118,6 +124,21 @@ export class Room extends Emitter<RoomEventCallbacks> {
 
   get remoteParticipant() {
     return this.#remoteParticipant;
+  }
+
+  // Everything said in this call, oldest first. Kept for the whole Room,
+  // so a reconnect does not clear it.
+  get chatMessages() {
+    return this.#chatMessages;
+  }
+
+  // False when nothing went out: blank or too long text, nobody to send to,
+  // or the data channel to them is not open.
+  sendChatMessage(input: string) {
+    const text = toChatText(input);
+    if (!text || !this.#remoteParticipant?.sendChat(text)) return false;
+    this.#addChatMessage(text, true);
+    return true;
   }
 
   async connect(roomCode: string) {
@@ -252,6 +273,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
       isPolite,
       sendSignal: (payload) => this.#send(payload),
       onTracksChanged: () => this.emit(RoomEvent.TrackSubscribed, participant),
+      onChatReceived: (text) => this.#addChatMessage(text, false),
       onLeft: () => this.#removeRemoteParticipant(),
       onConnectionStateChanged: (state) => {
         if (this.#remoteParticipant !== participant) return;
@@ -335,6 +357,17 @@ export class Room extends Emitter<RoomEventCallbacks> {
     this.#remoteParticipant = null;
     participant.close();
     this.emit(RoomEvent.ParticipantDisconnected, participant);
+  }
+
+  #addChatMessage(text: string, isMine: boolean) {
+    const message = {
+      id: crypto.randomUUID(),
+      text,
+      isMine,
+      sentAt: Date.now(),
+    };
+    this.#chatMessages = [...this.#chatMessages, message];
+    this.emit(RoomEvent.ChatMessagesChanged);
   }
 
   #send(payload: PeerSignal | Busy | RecoverySignal) {

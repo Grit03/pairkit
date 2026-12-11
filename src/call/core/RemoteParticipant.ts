@@ -16,6 +16,7 @@ type RemoteParticipantOptions = {
   // Over signaling, for negotiation while the data channel is not open.
   sendSignal: (signal: PeerSignal) => void;
   onTracksChanged: () => void;
+  onChatReceived: (text: string) => void;
   // They said 'bye': the call is over on their side.
   onLeft: () => void;
   onConnectionStateChanged: (state: RTCPeerConnectionState) => void;
@@ -32,6 +33,7 @@ export class RemoteParticipant {
   readonly #connection: PeerConnection;
   readonly #sendSignal: (signal: PeerSignal) => void;
   readonly #onTracksChanged: () => void;
+  readonly #onChatReceived: (text: string) => void;
   readonly #onLeft: () => void;
   #receivedTracks: ReceivedTrack[] = [];
   readonly #local: LocalParticipant;
@@ -55,12 +57,14 @@ export class RemoteParticipant {
     isPolite,
     sendSignal,
     onTracksChanged,
+    onChatReceived,
     onLeft,
     onConnectionStateChanged,
   }: RemoteParticipantOptions) {
     this.identity = identity;
     this.#sendSignal = sendSignal;
     this.#onTracksChanged = onTracksChanged;
+    this.#onChatReceived = onChatReceived;
     this.#onLeft = onLeft;
     this.#local = localParticipant;
     this.#connection = new PeerConnection({
@@ -177,6 +181,15 @@ export class RemoteParticipant {
     this.#connection.restartIce();
   }
 
+  // False when the data channel is not open yet (or any more), so the
+  // caller keeps the text instead of losing it. While the connection is
+  // briefly down the channel stays open and delivers once it is back.
+  sendChat(text: string) {
+    if (this.#connection.dataChannel.readyState !== 'open') return false;
+    this.#send({ type: 'chat', text });
+    return true;
+  }
+
   // Reply on the socket the offer arrived on. The peer may have lost P2P
   // before our browser notices it.
   receiveSignal(signal: PeerSignal) {
@@ -184,7 +197,10 @@ export class RemoteParticipant {
   }
 
   #handleMessage(payload: PeerMessage) {
-    if (payload.type !== 'description' && payload.type !== 'candidate')
+    // What they wrote stays out of the log.
+    if (payload.type === 'chat')
+      logDiagnostic('peer message received', { type: 'chat' });
+    else if (payload.type !== 'description' && payload.type !== 'candidate')
       logDiagnostic('peer message received', payload);
     switch (payload.type) {
       case 'description':
@@ -206,6 +222,8 @@ export class RemoteParticipant {
         // change what is shown even when no track moved.
         this.#updateStreams();
         return this.#onTracksChanged();
+      case 'chat':
+        return this.#onChatReceived(payload.text);
       case 'bye':
         this.#hasLeft = true;
         return this.#onLeft();
