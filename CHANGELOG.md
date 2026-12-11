@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.1](https://github.com/Grit03/pairkit/compare/v0.9.0...v0.9.1) (2026-12-11)
+
+
+### Features
+
+* 데이터 채널로 채팅 메시지를 주고받는 기반 추가 ([#86](https://github.com/Grit03/pairkit/issues/86)) ([60cd5da](https://github.com/Grit03/pairkit/commit/60cd5dae9e9ba3320aa04301e04ba7b5cb048090))
+* 상대방 채팅 메시지가 오면 알림음을 울림 ([#92](https://github.com/Grit03/pairkit/issues/92)) ([019073f](https://github.com/Grit03/pairkit/commit/019073f2d364445e2549b25fd8216285bb01503e))
+* 안 읽은 채팅 메시지 수를 채팅 버튼에 표시 ([#88](https://github.com/Grit03/pairkit/issues/88)) ([d074df4](https://github.com/Grit03/pairkit/commit/d074df4fe3da88bd7801ae635af4068142b9c614))
+* 통화 화면 옆에 채팅 패널 추가 ([#87](https://github.com/Grit03/pairkit/issues/87)) ([952e7cf](https://github.com/Grit03/pairkit/commit/952e7cfef8b7b42c4c05d79d08f6ddc86b82ddbf))
+
+
+### Bug Fixes
+
+* 좁은 창에서 컨트롤 바가 공유 화면의 전체 화면 버튼을 가리지 않게 함 ([#91](https://github.com/Grit03/pairkit/issues/91)) ([7bc3220](https://github.com/Grit03/pairkit/commit/7bc3220eb7ebcfb2af277a6cd3298aab738b572c))
+* 통화 화면의 상대방 이름 칩, 컨트롤 바, 소리 조절 버튼 표시 문제 수정 ([#89](https://github.com/Grit03/pairkit/issues/89)) ([a9c229d](https://github.com/Grit03/pairkit/commit/a9c229dd0558588ee0d51d15544aee78aac391d4))
+
 ## [0.9.0](https://github.com/Grit03/pairkit/compare/v0.8.0...v0.9.0) (2026-12-09)
 
 
