@@ -476,6 +476,10 @@ input:focus-visible {
   font-size: 12px;
   transition: opacity 0.25s;
 }
+/* They fill the window in spotlight: a name tag is for side-by-side tiles. */
+.call[data-layout='spotlight'] .remote-tile .tile-label {
+  display: none;
+}
 .tile-label svg {
   width: 12px;
   height: 12px;

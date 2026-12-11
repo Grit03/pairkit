@@ -18,7 +18,7 @@ function TileContent({ tile }: { tile: TileId }) {
     case 'my-screen':
       return <LocalScreenShare />;
     case 'their-camera':
-      return <RemoteCamera showLabel />;
+      return <RemoteCamera />;
     case 'my-camera':
       return <LocalVideo />;
   }
