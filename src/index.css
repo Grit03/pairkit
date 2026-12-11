@@ -279,16 +279,18 @@ input:focus-visible {
 /* ---------- Call stage ---------- */
 
 .call {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template:
+    'header header' auto
+    'stage chat' minmax(0, 1fr)
+    / minmax(0, 1fr) auto;
   height: 100%;
   background: var(--stage);
 }
 /* Everything below the title bar: videos, status and the control bar. */
 .call-stage {
+  grid-area: stage;
   position: relative;
-  flex: 1;
-  min-height: 0;
 }
 .call[data-idle='true'] {
   cursor: none;
@@ -335,7 +337,7 @@ input:focus-visible {
 
 .call-header {
   position: relative;
-  flex: none;
+  grid-area: header;
   display: flex;
   align-items: center;
   justify-content: space-between;
