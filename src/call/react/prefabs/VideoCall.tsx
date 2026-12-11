@@ -23,6 +23,7 @@ import { useCallStatus } from '../hooks/useCallStatus';
 import { useFocusLayout } from '../hooks/useFocusLayout';
 import { useIdle } from '../hooks/useIdle';
 import { useLocalParticipant } from '../hooks/useLocalParticipant';
+import { useMessageSound } from '../hooks/useMessageSound';
 import { useMiniWindow } from '../hooks/useMiniWindow';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
 import { useUnreadChat } from '../hooks/useUnreadChat';
@@ -55,6 +56,7 @@ export function VideoCall() {
   // window grows back.
   const showsChat = isChatOpen && !isMini;
   const unreadCount = useUnreadChat(showsChat);
+  useMessageSound(showsChat);
 
   return (
     <div
