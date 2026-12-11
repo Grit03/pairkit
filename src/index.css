@@ -284,11 +284,15 @@ input:focus-visible {
   height: 100%;
   background: var(--stage);
 }
-/* Everything below the title bar: videos, status and the control bar. */
+/* Everything below the title bar: videos, status and the control bar.
+   Not a drag region: the window would swallow pointer moves over it, so
+   the controls would not wake and hover states would stick. The title bar
+   moves the window. */
 .call-stage {
   position: relative;
   flex: 1;
   min-height: 0;
+  app-region: no-drag;
 }
 .call[data-idle='true'] {
   cursor: none;
@@ -315,7 +319,11 @@ input:focus-visible {
   height: 100%;
   object-fit: cover;
   background: var(--stage);
-  app-region: drag; /* the video itself moves the window */
+}
+/* The mini window has no title bar: the video itself moves the window. */
+.call[data-mini='true'] .call-stage,
+.call[data-mini='true'] .remote-video {
+  app-region: drag;
 }
 
 /* The controls fade out when the pointer rests. The title bar stays: it is
@@ -1019,8 +1027,9 @@ input:focus-visible {
   padding: 6px;
   border: 1px solid var(--glass-border);
   border-radius: 999px;
-  background: var(--glass);
-  backdrop-filter: var(--glass-blur);
+  /* Solid, not a blur of the video: a backdrop blur fading in and out
+     shows as a hazy patch over the video. */
+  background: var(--glass-strong);
   box-shadow: var(--shadow), var(--glass-highlight);
 }
 .call-controls-divider {
