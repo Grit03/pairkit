@@ -1,3 +1,4 @@
+import { toChatText } from './chat';
 import { logDiagnostic } from './diagnostics';
 
 // What the other person should show for us: whether our camera and mic are
@@ -29,6 +30,8 @@ export type PeerMessage =
   // keeps sending black frames and silence), and a stopped screen keeps its
   // line, so the receiver cannot tell any of it from the media.
   | ({ type: 'device-state' } & DeviceState)
+  // A chat message they typed, already trimmed.
+  | { type: 'chat'; text: string }
   // They ended the call on purpose.
   | { type: 'bye' };
 
@@ -106,6 +109,11 @@ const isPeerMessage = (message: UnknownRecord): message is PeerMessage => {
         typeof message.isMicrophoneEnabled === 'boolean' &&
         typeof message.screenStreamId === 'string' &&
         typeof message.isScreenSharing === 'boolean'
+      );
+    case 'chat':
+      return (
+        typeof message.text === 'string' &&
+        toChatText(message.text) === message.text
       );
     case 'bye':
       return true;
