@@ -1,5 +1,7 @@
 /// <reference types="@electron-forge/plugin-vite/forge-vite-env" />
-declare module '*.css';
+// Vite's own module types: CSS imports, and assets (.wav, .png, ...)
+// imported as their URL.
+/// <reference types="vite/client" />
 
 interface Window {
   desktop: import('./preload').DesktopApi;
