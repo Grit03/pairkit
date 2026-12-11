@@ -1,10 +1,7 @@
 /// <reference types="@electron-forge/plugin-vite/forge-vite-env" />
-declare module '*.css';
-// Bundled by Vite: the import is the file's URL.
-declare module '*.wav' {
-  const url: string;
-  export default url;
-}
+// Vite's own module types: CSS imports, and assets (.wav, .png, ...)
+// imported as their URL.
+/// <reference types="vite/client" />
 
 interface Window {
   desktop: import('./preload').DesktopApi;
