@@ -4,16 +4,11 @@ import { ConnectionStatus } from './ConnectionStatus';
 import { RemoteVideo } from './RemoteVideo';
 import { TileVolume } from './TileVolume';
 
-type RemoteCameraProps = {
-  // Name tag in the corner, for layouts with more than one tile.
-  showLabel?: boolean;
-};
-
 // The other person's tile: their video, or the same camera-off placeholder
 // as your own tile, and the connection status while there is no call.
 // When the connection drops, what they last sent stays: the frozen frame or
 // the placeholder, under the status.
-export function RemoteCamera({ showLabel = false }: RemoteCameraProps) {
+export function RemoteCamera() {
   const { isCameraEnabled, isMicrophoneEnabled, hasDeviceState } =
     useRemoteParticipant();
   const isCameraOff = hasDeviceState && !isCameraEnabled;
@@ -30,14 +25,12 @@ export function RemoteCamera({ showLabel = false }: RemoteCameraProps) {
       ) : null}
       <ConnectionStatus />
       {isSpeaking ? <TileVolume source="voice" /> : null}
-      {showLabel ? (
-        <span className="tile-label">
-          {hasDeviceState && !isMicrophoneEnabled ? (
-            <MicOff aria-label="음소거됨" className="tile-label-muted" />
-          ) : null}
-          상대방
-        </span>
-      ) : null}
+      <span className="tile-label">
+        {hasDeviceState && !isMicrophoneEnabled ? (
+          <MicOff aria-label="음소거됨" className="tile-label-muted" />
+        ) : null}
+        상대방
+      </span>
     </div>
   );
 }
