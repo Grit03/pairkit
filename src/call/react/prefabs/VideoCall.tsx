@@ -2,13 +2,15 @@ import {
   Columns2,
   LayoutGrid,
   Maximize2,
+  MessageCircle,
   PictureInPicture2,
   RectangleHorizontal,
 } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { getCallLayout } from '../callLayout';
 import { CallHeader } from '../components/CallHeader';
 import { CameraToggle } from '../components/CameraToggle';
+import { ChatPanel } from '../components/ChatPanel';
 import { ControlButton } from '../components/ControlButton';
 import { DisconnectButton } from '../components/DisconnectButton';
 import { LocalVideo } from '../components/LocalVideo';
@@ -47,6 +49,10 @@ export function VideoCall() {
   const hidesChrome = isIdle && status === 'inCall';
   const layout = getCallLayout(sharing, viewMode);
   const isSplit = viewMode === 'split';
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  // No room for the chat in the mini window. It opens again when the
+  // window grows back.
+  const showsChat = isChatOpen && !isMini;
 
   return (
     <div
@@ -74,6 +80,15 @@ export function VideoCall() {
           {/* No room for the picker in the mini window, but sharing can
             always be stopped from where you are. */}
           {isMini && !isScreenShareEnabled ? null : <ScreenShareToggle />}
+          {isMini ? null : (
+            <ControlButton
+              label={isChatOpen ? '채팅 닫기' : '채팅 열기'}
+              aria-pressed={isChatOpen}
+              onClick={() => setIsChatOpen((isOpen) => !isOpen)}
+            >
+              <MessageCircle aria-hidden />
+            </ControlButton>
+          )}
           {isMini ? null : layout === 'screen' ? (
             <ControlButton
               label={isGrid ? '하나만 크게 보기' : '모두 같은 크기로 보기'}
@@ -113,6 +128,7 @@ export function VideoCall() {
           <DisconnectButton />
         </div>
       </div>
+      {showsChat ? <ChatPanel onClose={() => setIsChatOpen(false)} /> : null}
     </div>
   );
 }
