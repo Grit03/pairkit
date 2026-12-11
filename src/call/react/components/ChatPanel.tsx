@@ -1,0 +1,98 @@
+import { SendHorizontal, X } from 'lucide-react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
+import { CHAT_MAX_LENGTH, toChatText } from '../../core/chat';
+import { useChat } from '../hooks/useChat';
+
+const timeFormat = new Intl.DateTimeFormat('ko-KR', {
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+// The chat beside the call: what was said, and a box to write more.
+export function ChatPanel({ onClose }: { onClose: () => void }) {
+  const { messages, canSend, send } = useChat();
+  const [draft, setDraft] = useState('');
+  const listRef = useRef<HTMLOListElement>(null);
+  const canSubmit = canSend && toChatText(draft) !== null;
+
+  // The newest message stays in view.
+  useEffect(() => {
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [messages]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (send(draft)) setDraft('');
+  };
+
+  // Enter sends, Shift+Enter starts a new line. Enter that ends a Korean
+  // (IME) composition only commits the syllable.
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Enter' || event.shiftKey) return;
+    if (event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    event.currentTarget.form?.requestSubmit();
+  };
+
+  return (
+    <aside className="chat-panel" aria-label="채팅">
+      <header className="chat-header">
+        <h2>채팅</h2>
+        <button
+          type="button"
+          className="chat-close"
+          aria-label="채팅 닫기"
+          onClick={onClose}
+        >
+          <X aria-hidden />
+        </button>
+      </header>
+      {messages.length ? (
+        <ol ref={listRef} className="chat-messages" aria-live="polite">
+          {messages.map(({ id, text, isMine, sentAt }) => (
+            <li key={id} className="chat-message" data-mine={isMine}>
+              <p className="chat-bubble">{text}</p>
+              <time dateTime={new Date(sentAt).toISOString()}>
+                {timeFormat.format(sentAt)}
+              </time>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="chat-empty">
+          {canSend
+            ? '보낸 메시지는 통화가 끝나면 사라져요.'
+            : '상대방과 연결되면 메시지를 보낼 수 있어요.'}
+        </p>
+      )}
+      <form className="chat-form" onSubmit={submit}>
+        <textarea
+          className="chat-input"
+          aria-label="메시지"
+          placeholder="메시지 보내기"
+          rows={1}
+          maxLength={CHAT_MAX_LENGTH}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={handleKeyDown}
+          autoFocus
+        />
+        <button
+          type="submit"
+          className="chat-send"
+          aria-label="보내기"
+          disabled={!canSubmit}
+        >
+          <SendHorizontal aria-hidden />
+        </button>
+      </form>
+    </aside>
+  );
+}
