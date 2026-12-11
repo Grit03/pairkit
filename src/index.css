@@ -700,17 +700,18 @@ input:focus-visible {
   padding: 1px 0;
   border: 1px solid rgb(255 255 255 / 0.08);
   border-radius: 999px;
-  background: rgb(0 0 0 / 0.45);
-  backdrop-filter: blur(12px);
+  background: rgb(0 0 0 / 0.55);
   color: var(--text);
   transition:
     opacity 0.25s,
     background 0.15s;
   app-region: no-drag;
 }
+/* Keyboard focus keeps it open; a click does not, so it closes as soon as
+   the pointer leaves. */
 .tile-volume:hover,
-.tile-volume:focus-within {
-  background: rgb(0 0 0 / 0.65);
+.tile-volume:has(:focus-visible) {
+  background: rgb(0 0 0 / 0.7);
 }
 .call[data-layout='spotlight'] .tile-volume {
   right: 20px;
@@ -762,13 +763,13 @@ input:focus-visible {
     opacity 0.18s ease;
 }
 .tile-volume:hover input,
-.tile-volume:focus-within input {
+.tile-volume:has(:focus-visible) input {
   height: 72px;
   margin: 10px 0 6px;
   opacity: 1;
 }
 .call[data-layout='screen'] .tile-volume:hover input,
-.call[data-layout='screen'] .tile-volume:focus-within input {
+.call[data-layout='screen'] .tile-volume:has(:focus-visible) input {
   margin: 6px 0 10px;
 }
 .tile-volume input::-webkit-slider-thumb {
