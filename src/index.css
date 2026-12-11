@@ -287,10 +287,14 @@ input:focus-visible {
   height: 100%;
   background: var(--stage);
 }
-/* Everything below the title bar: videos, status and the control bar. */
+/* Everything below the title bar: videos, status and the control bar.
+   Not a drag region: the window would swallow pointer moves over it, so
+   the controls would not wake and hover states would stick. The title bar
+   moves the window. */
 .call-stage {
   grid-area: stage;
   position: relative;
+  app-region: no-drag;
 }
 .call[data-idle='true'] {
   cursor: none;
@@ -317,7 +321,11 @@ input:focus-visible {
   height: 100%;
   object-fit: cover;
   background: var(--stage);
-  app-region: drag; /* the video itself moves the window */
+}
+/* The mini window has no title bar: the video itself moves the window. */
+.call[data-mini='true'] .call-stage,
+.call[data-mini='true'] .remote-video {
+  app-region: drag;
 }
 
 /* The controls fade out when the pointer rests. The title bar stays: it is
@@ -477,6 +485,10 @@ input:focus-visible {
   background: rgb(0 0 0 / 0.55);
   font-size: 12px;
   transition: opacity 0.25s;
+}
+/* They fill the window in spotlight: a name tag is for side-by-side tiles. */
+.call[data-layout='spotlight'] .remote-tile .tile-label {
+  display: none;
 }
 .tile-label svg {
   width: 12px;
@@ -690,17 +702,18 @@ input:focus-visible {
   padding: 1px 0;
   border: 1px solid rgb(255 255 255 / 0.08);
   border-radius: 999px;
-  background: rgb(0 0 0 / 0.45);
-  backdrop-filter: blur(12px);
+  background: rgb(0 0 0 / 0.55);
   color: var(--text);
   transition:
     opacity 0.25s,
     background 0.15s;
   app-region: no-drag;
 }
+/* Keyboard focus keeps it open; a click does not, so it closes as soon as
+   the pointer leaves. */
 .tile-volume:hover,
-.tile-volume:focus-within {
-  background: rgb(0 0 0 / 0.65);
+.tile-volume:has(:focus-visible) {
+  background: rgb(0 0 0 / 0.7);
 }
 .call[data-layout='spotlight'] .tile-volume {
   right: 20px;
@@ -752,13 +765,13 @@ input:focus-visible {
     opacity 0.18s ease;
 }
 .tile-volume:hover input,
-.tile-volume:focus-within input {
+.tile-volume:has(:focus-visible) input {
   height: 72px;
   margin: 10px 0 6px;
   opacity: 1;
 }
 .call[data-layout='screen'] .tile-volume:hover input,
-.call[data-layout='screen'] .tile-volume:focus-within input {
+.call[data-layout='screen'] .tile-volume:has(:focus-visible) input {
   margin: 6px 0 10px;
 }
 .tile-volume input::-webkit-slider-thumb {
@@ -1017,8 +1030,9 @@ input:focus-visible {
   padding: 6px;
   border: 1px solid var(--glass-border);
   border-radius: 999px;
-  background: var(--glass);
-  backdrop-filter: var(--glass-blur);
+  /* Solid, not a blur of the video: a backdrop blur fading in and out
+     shows as a hazy patch over the video. */
+  background: var(--glass-strong);
   box-shadow: var(--shadow), var(--glass-highlight);
 }
 .call-controls-divider {
