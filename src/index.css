@@ -641,10 +641,12 @@ input:focus-visible {
   object-fit: contain;
   background: #000;
 }
+/* Top-right: the control bar is centered over the bottom of the stage and,
+   in a narrow stage, reaches over the bottom-right corner. */
 .screen-stage-fullscreen {
   position: absolute;
+  top: 8px;
   right: 8px;
-  bottom: 8px;
   display: grid;
   place-items: center;
   width: 32px;
@@ -675,7 +677,8 @@ input:focus-visible {
 /* Speaker button on their tiles; an up-down slider slides out of it on
    hover or focus, upward from the bottom corners and downward from the top. Above .tile-focus, which covers the rest of a small tile.
    Bottom-right on their camera; top-right in the screen layout, where the
-   control bar and the fullscreen button take the bottom. */
+   control bar takes the bottom, left of the fullscreen button when the
+   tile has one. */
 .tile-volume {
   position: absolute;
   right: 8px;
@@ -708,6 +711,10 @@ input:focus-visible {
   top: 8px;
   bottom: auto;
   flex-direction: column-reverse;
+}
+.tile:not(:has(.tile-focus)) .screen-stage-fullscreen ~ .tile-volume {
+  right: 48px; /* 8px past the 32px fullscreen button */
+  top: 10px; /* centered on it */
 }
 .tile-volume button {
   display: grid;
