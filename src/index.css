@@ -1077,6 +1077,23 @@ input:focus-visible {
   background: var(--danger-hover);
 }
 
+/* A count in the corner, e.g. chat messages not read yet. */
+.control-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Tooltip above each icon button (label lives in data-tooltip). */
 .control::after {
   content: attr(data-tooltip);

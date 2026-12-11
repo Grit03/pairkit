@@ -25,6 +25,7 @@ import { useIdle } from '../hooks/useIdle';
 import { useLocalParticipant } from '../hooks/useLocalParticipant';
 import { useMiniWindow } from '../hooks/useMiniWindow';
 import { useRemoteParticipant } from '../hooks/useRemoteParticipant';
+import { useUnreadChat } from '../hooks/useUnreadChat';
 import { useViewMode } from '../hooks/useViewMode';
 
 const HIDE_CONTROLS_AFTER_MS = 3000;
@@ -53,6 +54,7 @@ export function VideoCall() {
   // No room for the chat in the mini window. It opens again when the
   // window grows back.
   const showsChat = isChatOpen && !isMini;
+  const unreadCount = useUnreadChat(showsChat);
 
   return (
     <div
@@ -82,11 +84,22 @@ export function VideoCall() {
           {isMini && !isScreenShareEnabled ? null : <ScreenShareToggle />}
           {isMini ? null : (
             <ControlButton
-              label={isChatOpen ? '채팅 닫기' : '채팅 열기'}
+              label={
+                isChatOpen
+                  ? '채팅 닫기'
+                  : unreadCount
+                    ? `채팅 열기 (새 메시지 ${unreadCount}개)`
+                    : '채팅 열기'
+              }
               aria-pressed={isChatOpen}
               onClick={() => setIsChatOpen((isOpen) => !isOpen)}
             >
               <MessageCircle aria-hidden />
+              {unreadCount ? (
+                <span className="control-badge" aria-hidden>
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              ) : null}
             </ControlButton>
           )}
           {isMini ? null : layout === 'screen' ? (
