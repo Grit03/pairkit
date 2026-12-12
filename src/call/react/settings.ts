@@ -98,3 +98,22 @@ export const loadPlaybackVolume = (source: PlaybackSource) => {
 
 export const savePlaybackVolume = (source: PlaybackSource, volume: number) =>
   writeSetting(PLAYBACK_VOLUME_KEYS[source], String(volume));
+
+// The chat's width in px, set by dragging its edge. Wide enough for a short
+// sentence per line, and never so wide that the video beside it is crowded
+// out of a normal window.
+export const CHAT_MIN_WIDTH = 260;
+export const CHAT_MAX_WIDTH = 480;
+const CHAT_DEFAULT_WIDTH = 320;
+const CHAT_WIDTH_KEY = 'sailus:chat-width';
+
+export const clampChatWidth = (width: number) =>
+  Math.min(Math.max(Math.round(width), CHAT_MIN_WIDTH), CHAT_MAX_WIDTH);
+
+export const loadChatWidth = () => {
+  const saved = Number(readSetting(CHAT_WIDTH_KEY) ?? CHAT_DEFAULT_WIDTH);
+  return Number.isFinite(saved) ? clampChatWidth(saved) : CHAT_DEFAULT_WIDTH;
+};
+
+export const saveChatWidth = (width: number) =>
+  writeSetting(CHAT_WIDTH_KEY, String(width));
