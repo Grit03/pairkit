@@ -85,10 +85,21 @@ const createWindow = () => {
   }
 };
 
+// A fullscreen window ignores setBounds and stays fullscreen, so it has to
+// leave fullscreen first. On macOS that is an animation: wait for its end.
+// https://www.electronjs.org/docs/latest/api/browser-window#event-leave-full-screen
+const leaveFullScreen = (window: BrowserWindow) =>
+  new Promise<void>((resolve) => {
+    if (!window.isFullScreen()) return resolve();
+    window.once('leave-full-screen', () => resolve());
+    window.setFullScreen(false);
+  });
+
 // "PiP": the same window shrinks and floats above other apps, so the single
 // RTCPeerConnection and video decoder are reused (no second renderer process).
-const setMiniMode = (window: BrowserWindow, isMini: boolean) => {
+const setMiniMode = async (window: BrowserWindow, isMini: boolean) => {
   if (isMini) {
+    await leaveFullScreen(window);
     normalBoundsByWindow.set(window, window.getBounds());
     const { workArea } = screen.getDisplayMatching(window.getBounds());
     window.setBounds({
@@ -117,12 +128,12 @@ const setMiniMode = (window: BrowserWindow, isMini: boolean) => {
 
 // IPC pattern 2 (renderer -> main, two-way): the renderer awaits the resize.
 // https://www.electronjs.org/docs/latest/tutorial/ipc
-ipcMain.handle('set-mini-mode', (event, isMini: unknown) => {
+ipcMain.handle('set-mini-mode', async (event, isMini: unknown) => {
   const window = BrowserWindow.fromWebContents(event.sender);
   const isTrustedRequest = isAppUrl(event.senderFrame?.url ?? '');
   if (!window || !isTrustedRequest || typeof isMini !== 'boolean')
     throw new Error('Rejected set-mini-mode request');
-  setMiniMode(window, isMini);
+  await setMiniMode(window, isMini);
 });
 
 type MediaSource = 'camera' | 'microphone';
