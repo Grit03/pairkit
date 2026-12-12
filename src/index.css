@@ -1177,7 +1177,11 @@ input:focus-visible {
   border-radius: 2px;
   transition: background-color 0.15s;
 }
+.chat-resize:focus-visible {
+  outline: none;
+}
 .chat-resize:hover::after,
+.chat-resize:focus-visible::after,
 .chat-resize[data-dragging='true']::after {
   background: var(--accent);
 }

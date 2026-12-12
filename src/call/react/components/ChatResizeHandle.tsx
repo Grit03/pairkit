@@ -1,5 +1,8 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { CHAT_MAX_WIDTH, CHAT_MIN_WIDTH, clampChatWidth } from '../settings';
+
+// How far one arrow key press moves the edge.
+const KEY_STEP = 20;
 
 type ChatResizeHandleProps = {
   width: number;
@@ -49,6 +52,20 @@ export function ChatResizeHandle({
     onResizeEnd(widthAt(event.clientX, drag));
   };
 
+  // A focusable separator is resized with the arrow keys, like a slider.
+  // https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step =
+      event.key === 'ArrowLeft'
+        ? KEY_STEP
+        : event.key === 'ArrowRight'
+          ? -KEY_STEP
+          : 0;
+    if (!step) return;
+    event.preventDefault();
+    onResizeEnd(clampChatWidth(width + step));
+  };
+
   return (
     <div
       className="chat-resize"
@@ -58,11 +75,13 @@ export function ChatResizeHandle({
       aria-valuemin={CHAT_MIN_WIDTH}
       aria-valuemax={CHAT_MAX_WIDTH}
       aria-valuenow={width}
+      tabIndex={0}
       data-dragging={isDragging}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onKeyDown={handleKeyDown}
     />
   );
 }
