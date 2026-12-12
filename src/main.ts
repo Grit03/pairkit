@@ -25,7 +25,11 @@ const TITLEBAR_HEIGHT = 44;
 const MINI_TITLEBAR_HEIGHT = 28;
 const MINI_SIZE = { width: 360, height: 203 };
 const SCREEN_MARGIN = 24;
-const normalBoundsByWindow = new WeakMap<BrowserWindow, Rectangle>();
+// Where the window was before it shrank, and whether it was fullscreen.
+const normalStateByWindow = new WeakMap<
+  BrowserWindow,
+  { bounds: Rectangle; wasFullScreen: boolean }
+>();
 
 // Security checklist #5, #17: only our own pages may get camera/mic or send IPC.
 // https://www.electronjs.org/docs/latest/tutorial/security
@@ -99,8 +103,12 @@ const leaveFullScreen = (window: BrowserWindow) =>
 // RTCPeerConnection and video decoder are reused (no second renderer process).
 const setMiniMode = async (window: BrowserWindow, isMini: boolean) => {
   if (isMini) {
+    const wasFullScreen = window.isFullScreen();
     await leaveFullScreen(window);
-    normalBoundsByWindow.set(window, window.getBounds());
+    normalStateByWindow.set(window, {
+      bounds: window.getBounds(),
+      wasFullScreen,
+    });
     const { workArea } = screen.getDisplayMatching(window.getBounds());
     window.setBounds({
       x: workArea.x + workArea.width - MINI_SIZE.width - SCREEN_MARGIN,
@@ -122,8 +130,10 @@ const setMiniMode = async (window: BrowserWindow, isMini: boolean) => {
   window.setAspectRatio(0);
   if (process.platform === 'darwin') window.setWindowButtonVisibility(true);
   else window.setTitleBarOverlay({ height: TITLEBAR_HEIGHT });
-  const normalBounds = normalBoundsByWindow.get(window);
-  if (normalBounds) window.setBounds(normalBounds);
+  const normalState = normalStateByWindow.get(window);
+  if (!normalState) return;
+  window.setBounds(normalState.bounds);
+  if (normalState.wasFullScreen) window.setFullScreen(true);
 };
 
 // IPC pattern 2 (renderer -> main, two-way): the renderer awaits the resize.
