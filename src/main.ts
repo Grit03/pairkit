@@ -25,7 +25,11 @@ const TITLEBAR_HEIGHT = 44;
 const MINI_TITLEBAR_HEIGHT = 28;
 const MINI_SIZE = { width: 360, height: 203 };
 const SCREEN_MARGIN = 24;
-const normalBoundsByWindow = new WeakMap<BrowserWindow, Rectangle>();
+// Where the window was before it shrank, and whether it was fullscreen.
+const normalStateByWindow = new WeakMap<
+  BrowserWindow,
+  { bounds: Rectangle; wasFullScreen: boolean }
+>();
 
 // Security checklist #5, #17: only our own pages may get camera/mic or send IPC.
 // https://www.electronjs.org/docs/latest/tutorial/security
@@ -85,11 +89,26 @@ const createWindow = () => {
   }
 };
 
+// A fullscreen window ignores setBounds and stays fullscreen, so it has to
+// leave fullscreen first. On macOS that is an animation: wait for its end.
+// https://www.electronjs.org/docs/latest/api/browser-window#event-leave-full-screen
+const leaveFullScreen = (window: BrowserWindow) =>
+  new Promise<void>((resolve) => {
+    if (!window.isFullScreen()) return resolve();
+    window.once('leave-full-screen', () => resolve());
+    window.setFullScreen(false);
+  });
+
 // "PiP": the same window shrinks and floats above other apps, so the single
 // RTCPeerConnection and video decoder are reused (no second renderer process).
-const setMiniMode = (window: BrowserWindow, isMini: boolean) => {
+const setMiniMode = async (window: BrowserWindow, isMini: boolean) => {
   if (isMini) {
-    normalBoundsByWindow.set(window, window.getBounds());
+    const wasFullScreen = window.isFullScreen();
+    await leaveFullScreen(window);
+    normalStateByWindow.set(window, {
+      bounds: window.getBounds(),
+      wasFullScreen,
+    });
     const { workArea } = screen.getDisplayMatching(window.getBounds());
     window.setBounds({
       x: workArea.x + workArea.width - MINI_SIZE.width - SCREEN_MARGIN,
@@ -111,18 +130,20 @@ const setMiniMode = (window: BrowserWindow, isMini: boolean) => {
   window.setAspectRatio(0);
   if (process.platform === 'darwin') window.setWindowButtonVisibility(true);
   else window.setTitleBarOverlay({ height: TITLEBAR_HEIGHT });
-  const normalBounds = normalBoundsByWindow.get(window);
-  if (normalBounds) window.setBounds(normalBounds);
+  const normalState = normalStateByWindow.get(window);
+  if (!normalState) return;
+  window.setBounds(normalState.bounds);
+  if (normalState.wasFullScreen) window.setFullScreen(true);
 };
 
 // IPC pattern 2 (renderer -> main, two-way): the renderer awaits the resize.
 // https://www.electronjs.org/docs/latest/tutorial/ipc
-ipcMain.handle('set-mini-mode', (event, isMini: unknown) => {
+ipcMain.handle('set-mini-mode', async (event, isMini: unknown) => {
   const window = BrowserWindow.fromWebContents(event.sender);
   const isTrustedRequest = isAppUrl(event.senderFrame?.url ?? '');
   if (!window || !isTrustedRequest || typeof isMini !== 'boolean')
     throw new Error('Rejected set-mini-mode request');
-  setMiniMode(window, isMini);
+  await setMiniMode(window, isMini);
 });
 
 type MediaSource = 'camera' | 'microphone';
