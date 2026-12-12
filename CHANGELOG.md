@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.2](https://github.com/Grit03/pairkit/compare/v0.9.1...v0.9.2) (2026-12-12)
+
+
+### Features
+
+* ⌘⇧M(Windows는 Ctrl+Shift+M)로 마이크를 켜고 끄게 함 ([#94](https://github.com/Grit03/pairkit/issues/94)) ([7237447](https://github.com/Grit03/pairkit/commit/7237447c46d448c35ec499ce523e5a7b2777dbef))
+* 채팅 왼쪽 가장자리를 끌어 채팅 너비를 바꿈 ([#97](https://github.com/Grit03/pairkit/issues/97)) ([08857b4](https://github.com/Grit03/pairkit/commit/08857b4354bba96177d78d553b359cf28089eba8))
+
+
+### Bug Fixes
+
+* 전체 화면에서 작게 띄우기를 누르면 창이 작아지지 않던 문제 수정 ([#96](https://github.com/Grit03/pairkit/issues/96)) ([83009c0](https://github.com/Grit03/pairkit/commit/83009c0595802baee945003fc33b445a8c8259eb))
+
 ## [0.9.1](https://github.com/Grit03/pairkit/compare/v0.9.0...v0.9.1) (2026-12-11)
 
 
