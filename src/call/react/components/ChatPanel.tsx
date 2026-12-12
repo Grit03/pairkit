@@ -8,6 +8,8 @@ import {
 } from 'react';
 import { CHAT_MAX_LENGTH, toChatText } from '../../core/chat';
 import { useChat } from '../hooks/useChat';
+import { loadChatWidth, saveChatWidth } from '../settings';
+import { ChatResizeHandle } from './ChatResizeHandle';
 
 const timeFormat = new Intl.DateTimeFormat('ko-KR', {
   hour: 'numeric',
@@ -18,6 +20,7 @@ const timeFormat = new Intl.DateTimeFormat('ko-KR', {
 export function ChatPanel({ onClose }: { onClose: () => void }) {
   const { messages, canSend, send } = useChat();
   const [draft, setDraft] = useState('');
+  const [width, setWidth] = useState(loadChatWidth);
   const listRef = useRef<HTMLOListElement>(null);
   const canSubmit = canSend && toChatText(draft) !== null;
 
@@ -42,7 +45,15 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <aside className="chat-panel" aria-label="채팅">
+    <aside className="chat-panel" aria-label="채팅" style={{ width }}>
+      <ChatResizeHandle
+        width={width}
+        onResize={setWidth}
+        onResizeEnd={(endWidth) => {
+          setWidth(endWidth);
+          saveChatWidth(endWidth);
+        }}
+      />
       <header className="chat-header">
         <h2>채팅</h2>
         <button

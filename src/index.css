@@ -1144,15 +1144,42 @@ input:focus-visible {
 
 /* ---------- Chat ---------- */
 
-/* Beside the videos, so the control bar stays centered on what is left. */
+/* Beside the videos, so the control bar stays centered on what is left.
+   The width is set inline: the user drags the left edge. */
 .chat-panel {
   grid-area: chat;
+  position: relative;
   display: flex;
   flex-direction: column;
-  width: 320px;
   min-height: 0;
   border-left: 1px solid var(--border);
   background: var(--surface-1);
+}
+/* The left edge to drag, wider than the 1px border so it is easy to grab.
+   It reaches a little over the video, above it. */
+.chat-resize {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  left: -5px;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+  app-region: no-drag;
+}
+/* A line on the border shows what is grabbed. */
+.chat-resize::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 3px;
+  width: 3px;
+  border-radius: 2px;
+  transition: background-color 0.15s;
+}
+.chat-resize:hover::after,
+.chat-resize[data-dragging='true']::after {
+  background: var(--accent);
 }
 .chat-header {
   display: flex;
