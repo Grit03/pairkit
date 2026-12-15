@@ -1265,10 +1265,13 @@ input:focus-visible {
   background: var(--brand-primary);
   color: #fff;
 }
+/* line-height 1 puts the bottom of the digits on the bubble's bottom edge
+   instead of a line's leading above it. */
 .chat-message time {
   flex: none;
   color: var(--muted);
   font-size: 11px;
+  line-height: 1;
   white-space: nowrap;
 }
 .chat-empty {
