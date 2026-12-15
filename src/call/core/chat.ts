@@ -18,3 +18,18 @@ export const toChatText = (input: string) => {
   const text = input.trim();
   return text && text.length <= CHAT_MAX_LENGTH ? text : null;
 };
+
+// Whether the message shows its time: the last of a run from one side in
+// one clock minute. The next message from the same side in the same minute
+// shows the time for both.
+export const showsSentTime = (
+  message: ChatMessage,
+  next: ChatMessage | undefined,
+) =>
+  !next ||
+  next.isMine !== message.isMine ||
+  minuteOf(next.sentAt) !== minuteOf(message.sentAt);
+
+// Time zone offsets are whole minutes, so this splits on the minute the
+// clock shows.
+const minuteOf = (time: number) => Math.floor(time / 60_000);

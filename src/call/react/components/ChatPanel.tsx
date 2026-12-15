@@ -6,7 +6,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
-import { CHAT_MAX_LENGTH, toChatText } from '../../core/chat';
+import { CHAT_MAX_LENGTH, showsSentTime, toChatText } from '../../core/chat';
 import { useChat } from '../hooks/useChat';
 import { loadChatWidth, saveChatWidth } from '../settings';
 import { ChatResizeHandle } from './ChatResizeHandle';
@@ -67,14 +67,27 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
       </header>
       {messages.length ? (
         <ol ref={listRef} className="chat-messages" aria-live="polite">
-          {messages.map(({ id, text, isMine, sentAt }) => (
-            <li key={id} className="chat-message" data-mine={isMine}>
-              <p className="chat-bubble">{text}</p>
-              <time dateTime={new Date(sentAt).toISOString()}>
-                {timeFormat.format(sentAt)}
-              </time>
-            </li>
-          ))}
+          {messages.map((message, index) => {
+            const { id, text, isMine, sentAt } = message;
+            const showsTime = showsSentTime(message, messages[index + 1]);
+            return (
+              <li
+                key={id}
+                className="chat-message"
+                data-mine={isMine}
+                data-shows-time={showsTime}
+              >
+                <div className="chat-bubble-row">
+                  <p className="chat-bubble">{text}</p>
+                  {showsTime && (
+                    <time dateTime={new Date(sentAt).toISOString()}>
+                      {timeFormat.format(sentAt)}
+                    </time>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ol>
       ) : (
         <p className="chat-empty">
