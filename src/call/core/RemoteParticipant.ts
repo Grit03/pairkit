@@ -1,6 +1,7 @@
 import type { LocalParticipant, TrackSource } from './LocalParticipant';
 import { logDiagnostic, shortId } from './diagnostics';
 import { PeerConnection, type VideoSource } from './PeerConnection';
+import type { Reaction } from './chat';
 import {
   readPeerMessage,
   type DeviceState,
@@ -16,7 +17,8 @@ type RemoteParticipantOptions = {
   // Over signaling, for negotiation while the data channel is not open.
   sendSignal: (signal: PeerSignal) => void;
   onTracksChanged: () => void;
-  onChatReceived: (text: string) => void;
+  onChatReceived: (id: string | undefined, text: string) => void;
+  onReactionReceived: (messageId: string, reactions: Reaction[]) => void;
   // They said 'bye': the call is over on their side.
   onLeft: () => void;
   onConnectionStateChanged: (state: RTCPeerConnectionState) => void;
@@ -33,7 +35,11 @@ export class RemoteParticipant {
   readonly #connection: PeerConnection;
   readonly #sendSignal: (signal: PeerSignal) => void;
   readonly #onTracksChanged: () => void;
-  readonly #onChatReceived: (text: string) => void;
+  readonly #onChatReceived: (id: string | undefined, text: string) => void;
+  readonly #onReactionReceived: (
+    messageId: string,
+    reactions: Reaction[],
+  ) => void;
   readonly #onLeft: () => void;
   #receivedTracks: ReceivedTrack[] = [];
   readonly #local: LocalParticipant;
@@ -58,6 +64,7 @@ export class RemoteParticipant {
     sendSignal,
     onTracksChanged,
     onChatReceived,
+    onReactionReceived,
     onLeft,
     onConnectionStateChanged,
   }: RemoteParticipantOptions) {
@@ -65,6 +72,7 @@ export class RemoteParticipant {
     this.#sendSignal = sendSignal;
     this.#onTracksChanged = onTracksChanged;
     this.#onChatReceived = onChatReceived;
+    this.#onReactionReceived = onReactionReceived;
     this.#onLeft = onLeft;
     this.#local = localParticipant;
     this.#connection = new PeerConnection({
@@ -184,9 +192,16 @@ export class RemoteParticipant {
   // False when the data channel is not open yet (or any more), so the
   // caller keeps the text instead of losing it. While the connection is
   // briefly down the channel stays open and delivers once it is back.
-  sendChat(text: string) {
+  sendChat(id: string, text: string) {
     if (this.#connection.dataChannel.readyState !== 'open') return false;
-    this.#send({ type: 'chat', text });
+    this.#send({ type: 'chat', id, text });
+    return true;
+  }
+
+  // False when the data channel is not open, as for sendChat.
+  sendReactions(messageId: string, reactions: readonly Reaction[]) {
+    if (this.#connection.dataChannel.readyState !== 'open') return false;
+    this.#send({ type: 'reaction', messageId, reactions: [...reactions] });
     return true;
   }
 
@@ -223,7 +238,9 @@ export class RemoteParticipant {
         this.#updateStreams();
         return this.#onTracksChanged();
       case 'chat':
-        return this.#onChatReceived(payload.text);
+        return this.#onChatReceived(payload.id, payload.text);
+      case 'reaction':
+        return this.#onReactionReceived(payload.messageId, payload.reactions);
       case 'bye':
         this.#hasLeft = true;
         return this.#onLeft();

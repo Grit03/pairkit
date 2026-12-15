@@ -6,9 +6,15 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
-import { CHAT_MAX_LENGTH, showsSentTime, toChatText } from '../../core/chat';
+import {
+  CHAT_MAX_LENGTH,
+  showsSentTime,
+  toChatText,
+  type Reaction,
+} from '../../core/chat';
 import { useChat } from '../hooks/useChat';
 import { loadChatWidth, saveChatWidth } from '../settings';
+import { ReactionChips, ReactionPicker } from './ChatReactions';
 import { ChatResizeHandle } from './ChatResizeHandle';
 
 const timeFormat = new Intl.DateTimeFormat('ko-KR', {
@@ -18,7 +24,7 @@ const timeFormat = new Intl.DateTimeFormat('ko-KR', {
 
 // The chat beside the call: what was said, and a box to write more.
 export function ChatPanel({ onClose }: { onClose: () => void }) {
-  const { messages, canSend, send } = useChat();
+  const { messages, canSend, send, react } = useChat();
   const [draft, setDraft] = useState('');
   const [width, setWidth] = useState(loadChatWidth);
   const listRef = useRef<HTMLOListElement>(null);
@@ -70,6 +76,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
           {messages.map((message, index) => {
             const { id, text, isMine, sentAt } = message;
             const showsTime = showsSentTime(message, messages[index + 1]);
+            const onReact = (reaction: Reaction) => react(id, reaction);
             return (
               <li
                 key={id}
@@ -84,7 +91,11 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
                       {timeFormat.format(sentAt)}
                     </time>
                   )}
+                  {canSend && (
+                    <ReactionPicker message={message} onReact={onReact} />
+                  )}
                 </div>
+                <ReactionChips message={message} onReact={onReact} />
               </li>
             );
           })}

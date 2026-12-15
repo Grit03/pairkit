@@ -1,10 +1,12 @@
 import { useCallback } from 'react';
+import type { Reaction } from '../../core/chat';
 import { RoomEvent } from '../../core/Room';
 import { useRoomContext } from '../RoomContext';
 import { useRoomState } from './internal/useRoomState';
 
 const CHAT_EVENTS = [
   RoomEvent.ChatMessagesChanged,
+  RoomEvent.ChatReactionsChanged,
   RoomEvent.ParticipantConnected,
   RoomEvent.ParticipantDisconnected,
   RoomEvent.MediaConnectionStateChanged,
@@ -26,5 +28,13 @@ export const useChat = () => {
     [room],
   );
 
-  return { messages, canSend, send };
+  // Adds my reaction, or takes it off. False when it did not go out: what
+  // is shown stays as it was.
+  const react = useCallback(
+    (messageId: string, reaction: Reaction) =>
+      room.toggleChatReaction(messageId, reaction),
+    [room],
+  );
+
+  return { messages, canSend, send, react };
 };
