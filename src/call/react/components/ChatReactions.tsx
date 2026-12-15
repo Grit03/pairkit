@@ -5,13 +5,9 @@ import { REACTION_LABELS, ReactionIcon } from './ReactionIcon';
 
 type ReactProps = {
   message: ChatMessage;
-  // Puts my reaction on the message, or takes it off (null).
-  onReact: (reaction: Reaction | null) => void;
+  // Puts my reaction on the message, or takes it off when I have it.
+  onReact: (reaction: Reaction) => void;
 };
-
-// Choosing the reaction I already have takes it off; any other replaces it.
-const toggle = (mine: Reaction | null, chosen: Reaction) =>
-  mine === chosen ? null : chosen;
 
 // A button beside the bubble that opens the five reactions above it. The
 // popover closes on Escape or a click outside by itself.
@@ -20,7 +16,7 @@ export function ReactionPicker({ message, onReact }: ReactProps) {
   const pickerRef = useRef<HTMLDivElement>(null);
 
   const choose = (reaction: Reaction) => {
-    onReact(toggle(message.myReaction, reaction));
+    onReact(reaction);
     pickerRef.current?.hidePopover();
   };
 
@@ -40,7 +36,7 @@ export function ReactionPicker({ message, onReact }: ReactProps) {
             key={reaction}
             type="button"
             aria-label={REACTION_LABELS[reaction]}
-            aria-pressed={message.myReaction === reaction}
+            aria-pressed={message.myReactions.includes(reaction)}
             title={REACTION_LABELS[reaction]}
             onClick={() => choose(reaction)}
           >
@@ -53,30 +49,30 @@ export function ReactionPicker({ message, onReact }: ReactProps) {
 }
 
 // The reactions under a message, one chip per kind with how many of us
-// chose it. A chip sets my reaction to its kind, or takes mine off.
+// chose it. A chip adds the same reaction from me, or takes mine off.
 export function ReactionChips({ message, onReact }: ReactProps) {
-  const { myReaction, theirReaction } = message;
+  const { myReactions, theirReactions } = message;
   const kinds = REACTIONS.filter(
-    (kind) => kind === myReaction || kind === theirReaction,
+    (kind) => myReactions.includes(kind) || theirReactions.includes(kind),
   );
   if (!kinds.length) return null;
 
   return (
     <div className="reaction-chips">
       {kinds.map((kind) => {
-        const count =
-          Number(kind === myReaction) + Number(kind === theirReaction);
+        const isMine = myReactions.includes(kind);
+        const count = Number(isMine) + Number(theirReactions.includes(kind));
         return (
           <button
             key={kind}
             type="button"
             className="reaction-chip"
             aria-label={`${REACTION_LABELS[kind]} ${count}`}
-            aria-pressed={kind === myReaction}
-            onClick={() => onReact(toggle(myReaction, kind))}
+            aria-pressed={isMine}
+            onClick={() => onReact(kind)}
           >
             <ReactionIcon reaction={kind} />
-            {count > 1 && <span>{count}</span>}
+            <span>{count}</span>
           </button>
         );
       })}

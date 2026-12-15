@@ -28,10 +28,11 @@ export const useChat = () => {
     [room],
   );
 
-  // False when it did not go out: what is shown stays as it was.
+  // Adds my reaction, or takes it off. False when it did not go out: what
+  // is shown stays as it was.
   const react = useCallback(
-    (messageId: string, reaction: Reaction | null) =>
-      room.reactToChatMessage(messageId, reaction),
+    (messageId: string, reaction: Reaction) =>
+      room.toggleChatReaction(messageId, reaction),
     [room],
   );
 

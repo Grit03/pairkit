@@ -1,4 +1,4 @@
-import { isChatId, isReaction, toChatText, type Reaction } from './chat';
+import { isChatId, isReactionList, toChatText, type Reaction } from './chat';
 import { logDiagnostic } from './diagnostics';
 
 // What the other person should show for us: whether our camera and mic are
@@ -33,8 +33,10 @@ export type PeerMessage =
   // A chat message they typed, already trimmed. Builds before reactions
   // sent no id.
   | { type: 'chat'; id?: string; text: string }
-  // The reaction they put on a message (null: they took it off).
-  | { type: 'reaction'; messageId: string; reaction: Reaction | null }
+  // All the reactions they now have on a message (empty: none). The whole
+  // list each time, so one lost or repeated message does not leave the
+  // two sides apart.
+  | { type: 'reaction'; messageId: string; reactions: Reaction[] }
   // They ended the call on purpose.
   | { type: 'bye' };
 
@@ -120,10 +122,7 @@ const isPeerMessage = (message: UnknownRecord): message is PeerMessage => {
         toChatText(message.text) === message.text
       );
     case 'reaction':
-      return (
-        isChatId(message.messageId) &&
-        (message.reaction === null || isReaction(message.reaction))
-      );
+      return isChatId(message.messageId) && isReactionList(message.reactions);
     case 'bye':
       return true;
     default:

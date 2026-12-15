@@ -13,15 +13,15 @@ export type Reaction = (typeof REACTIONS)[number];
 
 // A chat message as this side keeps it. The sender stamps the id and sends
 // it with the text, so a reaction names the same message on both sides.
-// Each side stamps its own time. Each side has at most one reaction on a
-// message; null when there is none.
+// Each side stamps its own time. Each side may put any of the reactions on
+// a message, each once, kept in the order of REACTIONS.
 export type ChatMessage = {
   id: string;
   text: string;
   isMine: boolean;
   sentAt: number;
-  myReaction: Reaction | null;
-  theirReaction: Reaction | null;
+  myReactions: readonly Reaction[];
+  theirReactions: readonly Reaction[];
 };
 
 export const isChatId = (value: unknown): value is string =>
@@ -29,8 +29,25 @@ export const isChatId = (value: unknown): value is string =>
   value.length > 0 &&
   value.length <= CHAT_ID_MAX_LENGTH;
 
-export const isReaction = (value: unknown): value is Reaction =>
+const isReaction = (value: unknown): value is Reaction =>
   REACTIONS.includes(value as Reaction);
+
+// A list as one side sends it: known reactions, each once.
+export const isReactionList = (value: unknown): value is Reaction[] =>
+  Array.isArray(value) &&
+  value.every(isReaction) &&
+  new Set(value).size === value.length;
+
+// The reactions with the chosen one added, or taken off when it was there.
+export const toggleReaction = (
+  reactions: readonly Reaction[],
+  chosen: Reaction,
+) =>
+  REACTIONS.filter((reaction) =>
+    reaction === chosen
+      ? !reactions.includes(reaction)
+      : reactions.includes(reaction),
+  );
 
 // What the input holds, as it would be sent, or null when there is nothing
 // to send.

@@ -18,7 +18,7 @@ type RemoteParticipantOptions = {
   sendSignal: (signal: PeerSignal) => void;
   onTracksChanged: () => void;
   onChatReceived: (id: string | undefined, text: string) => void;
-  onReactionReceived: (messageId: string, reaction: Reaction | null) => void;
+  onReactionReceived: (messageId: string, reactions: Reaction[]) => void;
   // They said 'bye': the call is over on their side.
   onLeft: () => void;
   onConnectionStateChanged: (state: RTCPeerConnectionState) => void;
@@ -38,7 +38,7 @@ export class RemoteParticipant {
   readonly #onChatReceived: (id: string | undefined, text: string) => void;
   readonly #onReactionReceived: (
     messageId: string,
-    reaction: Reaction | null,
+    reactions: Reaction[],
   ) => void;
   readonly #onLeft: () => void;
   #receivedTracks: ReceivedTrack[] = [];
@@ -199,9 +199,9 @@ export class RemoteParticipant {
   }
 
   // False when the data channel is not open, as for sendChat.
-  sendReaction(messageId: string, reaction: Reaction | null) {
+  sendReactions(messageId: string, reactions: readonly Reaction[]) {
     if (this.#connection.dataChannel.readyState !== 'open') return false;
-    this.#send({ type: 'reaction', messageId, reaction });
+    this.#send({ type: 'reaction', messageId, reactions: [...reactions] });
     return true;
   }
 
@@ -240,7 +240,7 @@ export class RemoteParticipant {
       case 'chat':
         return this.#onChatReceived(payload.id, payload.text);
       case 'reaction':
-        return this.#onReactionReceived(payload.messageId, payload.reaction);
+        return this.#onReactionReceived(payload.messageId, payload.reactions);
       case 'bye':
         this.#hasLeft = true;
         return this.#onLeft();

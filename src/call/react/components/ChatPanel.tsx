@@ -76,7 +76,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
           {messages.map((message, index) => {
             const { id, text, isMine, sentAt } = message;
             const showsTime = showsSentTime(message, messages[index + 1]);
-            const onReact = (reaction: Reaction | null) => react(id, reaction);
+            const onReact = (reaction: Reaction) => react(id, reaction);
             return (
               <li
                 key={id}

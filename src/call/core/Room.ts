@@ -1,4 +1,9 @@
-import { toChatText, type ChatMessage, type Reaction } from './chat';
+import {
+  toChatText,
+  toggleReaction,
+  type ChatMessage,
+  type Reaction,
+} from './chat';
 import { Emitter } from './Emitter';
 import {
   isScreenShareSource,
@@ -146,12 +151,15 @@ export class Room extends Emitter<RoomEventCallbacks> {
     return true;
   }
 
-  // Puts my reaction on a message, replacing the one I had (null takes it
-  // off). False when it did not go out, as for sendChatMessage.
-  reactToChatMessage(messageId: string, reaction: Reaction | null) {
-    if (!this.#remoteParticipant?.sendReaction(messageId, reaction))
+  // Puts my reaction on a message, or takes it off when I had it. False
+  // when it did not go out, as for sendChatMessage.
+  toggleChatReaction(messageId: string, reaction: Reaction) {
+    const message = this.#chatMessages.find(({ id }) => id === messageId);
+    if (!message) return false;
+    const myReactions = toggleReaction(message.myReactions, reaction);
+    if (!this.#remoteParticipant?.sendReactions(messageId, myReactions))
       return false;
-    this.#setReaction(messageId, { myReaction: reaction });
+    this.#setReactions(messageId, { myReactions });
     return true;
   }
 
@@ -289,8 +297,8 @@ export class Room extends Emitter<RoomEventCallbacks> {
       onTracksChanged: () => this.emit(RoomEvent.TrackSubscribed, participant),
       onChatReceived: (id, text) =>
         this.#addChatMessage(id ?? crypto.randomUUID(), text, false),
-      onReactionReceived: (messageId, reaction) =>
-        this.#setReaction(messageId, { theirReaction: reaction }),
+      onReactionReceived: (messageId, reactions) =>
+        this.#setReactions(messageId, { theirReactions: reactions }),
       onLeft: () => this.#removeRemoteParticipant(),
       onConnectionStateChanged: (state) => {
         if (this.#remoteParticipant !== participant) return;
@@ -382,8 +390,8 @@ export class Room extends Emitter<RoomEventCallbacks> {
       text,
       isMine,
       sentAt: Date.now(),
-      myReaction: null,
-      theirReaction: null,
+      myReactions: [],
+      theirReactions: [],
     };
     this.#chatMessages = [...this.#chatMessages, message];
     this.emit(RoomEvent.ChatMessagesChanged);
@@ -391,11 +399,11 @@ export class Room extends Emitter<RoomEventCallbacks> {
 
   // A reaction on a message we do not have (a stale or made-up id) is
   // dropped.
-  #setReaction(
+  #setReactions(
     messageId: string,
     change:
-      | Pick<ChatMessage, 'myReaction'>
-      | Pick<ChatMessage, 'theirReaction'>,
+      | Pick<ChatMessage, 'myReactions'>
+      | Pick<ChatMessage, 'theirReactions'>,
   ) {
     if (!this.#chatMessages.some(({ id }) => id === messageId)) return;
     this.#chatMessages = this.#chatMessages.map((message) =>
