@@ -1216,7 +1216,7 @@ input:focus-visible {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 4px;
   margin: 0;
   padding: 4px 16px 16px;
   overflow-y: auto;
@@ -1231,6 +1231,11 @@ input:focus-visible {
 }
 .chat-message[data-mine='true'] {
   align-items: flex-end;
+}
+/* Messages sent in one minute stay close; the time below the last one
+   separates them from what comes next. */
+.chat-message[data-shows-time='true']:not(:last-child) {
+  margin-bottom: 6px;
 }
 .chat-bubble {
   max-width: 85%;
