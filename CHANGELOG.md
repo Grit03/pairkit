@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.3](https://github.com/Grit03/pairkit/compare/v0.9.2...v0.9.3) (2026-12-15)
+
+
+### Features
+
+* 같은 사람이 같은 분에 보낸 메시지는 마지막에만 시간을 표시 ([#98](https://github.com/Grit03/pairkit/issues/98)) ([38a06ce](https://github.com/Grit03/pairkit/commit/38a06ceecef72258de082b9f71a3a4982cb0547f))
+
 ## [0.9.2](https://github.com/Grit03/pairkit/compare/v0.9.1...v0.9.2) (2026-12-12)
 
 
