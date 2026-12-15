@@ -77,12 +77,14 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
                 data-mine={isMine}
                 data-shows-time={showsTime}
               >
-                <p className="chat-bubble">{text}</p>
-                {showsTime && (
-                  <time dateTime={new Date(sentAt).toISOString()}>
-                    {timeFormat.format(sentAt)}
-                  </time>
-                )}
+                <div className="chat-bubble-row">
+                  <p className="chat-bubble">{text}</p>
+                  {showsTime && (
+                    <time dateTime={new Date(sentAt).toISOString()}>
+                      {timeFormat.format(sentAt)}
+                    </time>
+                  )}
+                </div>
               </li>
             );
           })}

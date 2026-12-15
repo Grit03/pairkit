@@ -1232,13 +1232,25 @@ input:focus-visible {
 .chat-message[data-mine='true'] {
   align-items: flex-end;
 }
-/* Messages sent in one minute stay close; the time below the last one
-   separates them from what comes next. */
+/* Messages sent in one minute stay close; more space after the one that
+   shows the time separates them from what comes next. */
 .chat-message[data-shows-time='true']:not(:last-child) {
   margin-bottom: 6px;
 }
+/* The time sits beside the bubble's bottom edge, on the side toward the
+   middle. */
+.chat-bubble-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  width: 100%;
+}
+.chat-message[data-mine='true'] .chat-bubble-row {
+  flex-direction: row-reverse;
+}
 .chat-bubble {
-  max-width: 85%;
+  min-width: 0;
+  max-width: 80%;
   margin: 0;
   padding: 8px 12px;
   border-radius: 14px;
@@ -1254,8 +1266,10 @@ input:focus-visible {
   color: #fff;
 }
 .chat-message time {
+  flex: none;
   color: var(--muted);
   font-size: 11px;
+  white-space: nowrap;
 }
 .chat-empty {
   flex: 1;
