@@ -1333,14 +1333,20 @@ input:focus-visible {
 }
 .reaction-chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
+/* Every chip is the same size, whatever the count, so a row of them lines
+   up. */
 .reaction-chip {
   display: flex;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
+  gap: 4px;
+  width: 44px;
   height: 24px;
-  padding: 3px 7px;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface-2);
