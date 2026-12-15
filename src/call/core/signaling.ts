@@ -1,4 +1,4 @@
-import { toChatText } from './chat';
+import { isChatId, isReaction, toChatText, type Reaction } from './chat';
 import { logDiagnostic } from './diagnostics';
 
 // What the other person should show for us: whether our camera and mic are
@@ -30,8 +30,11 @@ export type PeerMessage =
   // keeps sending black frames and silence), and a stopped screen keeps its
   // line, so the receiver cannot tell any of it from the media.
   | ({ type: 'device-state' } & DeviceState)
-  // A chat message they typed, already trimmed.
-  | { type: 'chat'; text: string }
+  // A chat message they typed, already trimmed. Builds before reactions
+  // sent no id.
+  | { type: 'chat'; id?: string; text: string }
+  // The reaction they put on a message (null: they took it off).
+  | { type: 'reaction'; messageId: string; reaction: Reaction | null }
   // They ended the call on purpose.
   | { type: 'bye' };
 
@@ -112,8 +115,14 @@ const isPeerMessage = (message: UnknownRecord): message is PeerMessage => {
       );
     case 'chat':
       return (
+        (message.id === undefined || isChatId(message.id)) &&
         typeof message.text === 'string' &&
         toChatText(message.text) === message.text
+      );
+    case 'reaction':
+      return (
+        isChatId(message.messageId) &&
+        (message.reaction === null || isReaction(message.reaction))
       );
     case 'bye':
       return true;

@@ -1,4 +1,4 @@
-import { toChatText, type ChatMessage } from './chat';
+import { toChatText, type ChatMessage, type Reaction } from './chat';
 import { Emitter } from './Emitter';
 import {
   isScreenShareSource,
@@ -43,6 +43,7 @@ export const RoomEvent = {
   TrackUnmuted: 'trackUnmuted',
   MediaConnectionStateChanged: 'mediaConnectionStateChanged',
   ChatMessagesChanged: 'chatMessagesChanged',
+  ChatReactionsChanged: 'chatReactionsChanged',
 } as const;
 
 export type RoomEventName = (typeof RoomEvent)[keyof typeof RoomEvent];
@@ -67,6 +68,9 @@ type RoomEventCallbacks = {
   ) => void;
   // A message was sent or received: chatMessages has it at the end.
   [RoomEvent.ChatMessagesChanged]: () => void;
+  // Either side put a reaction on a message or took it off. Not a new
+  // message, so it does not count as unread or play the message sound.
+  [RoomEvent.ChatReactionsChanged]: () => void;
 };
 
 // A 1:1 call room: finds the other person through signaling and keeps one
@@ -136,8 +140,18 @@ export class Room extends Emitter<RoomEventCallbacks> {
   // or the data channel to them is not open.
   sendChatMessage(input: string) {
     const text = toChatText(input);
-    if (!text || !this.#remoteParticipant?.sendChat(text)) return false;
-    this.#addChatMessage(text, true);
+    const id = crypto.randomUUID();
+    if (!text || !this.#remoteParticipant?.sendChat(id, text)) return false;
+    this.#addChatMessage(id, text, true);
+    return true;
+  }
+
+  // Puts my reaction on a message, replacing the one I had (null takes it
+  // off). False when it did not go out, as for sendChatMessage.
+  reactToChatMessage(messageId: string, reaction: Reaction | null) {
+    if (!this.#remoteParticipant?.sendReaction(messageId, reaction))
+      return false;
+    this.#setReaction(messageId, { myReaction: reaction });
     return true;
   }
 
@@ -273,7 +287,10 @@ export class Room extends Emitter<RoomEventCallbacks> {
       isPolite,
       sendSignal: (payload) => this.#send(payload),
       onTracksChanged: () => this.emit(RoomEvent.TrackSubscribed, participant),
-      onChatReceived: (text) => this.#addChatMessage(text, false),
+      onChatReceived: (id, text) =>
+        this.#addChatMessage(id ?? crypto.randomUUID(), text, false),
+      onReactionReceived: (messageId, reaction) =>
+        this.#setReaction(messageId, { theirReaction: reaction }),
       onLeft: () => this.#removeRemoteParticipant(),
       onConnectionStateChanged: (state) => {
         if (this.#remoteParticipant !== participant) return;
@@ -359,15 +376,32 @@ export class Room extends Emitter<RoomEventCallbacks> {
     this.emit(RoomEvent.ParticipantDisconnected, participant);
   }
 
-  #addChatMessage(text: string, isMine: boolean) {
+  #addChatMessage(id: string, text: string, isMine: boolean) {
     const message = {
-      id: crypto.randomUUID(),
+      id,
       text,
       isMine,
       sentAt: Date.now(),
+      myReaction: null,
+      theirReaction: null,
     };
     this.#chatMessages = [...this.#chatMessages, message];
     this.emit(RoomEvent.ChatMessagesChanged);
+  }
+
+  // A reaction on a message we do not have (a stale or made-up id) is
+  // dropped.
+  #setReaction(
+    messageId: string,
+    change:
+      | Pick<ChatMessage, 'myReaction'>
+      | Pick<ChatMessage, 'theirReaction'>,
+  ) {
+    if (!this.#chatMessages.some(({ id }) => id === messageId)) return;
+    this.#chatMessages = this.#chatMessages.map((message) =>
+      message.id === messageId ? { ...message, ...change } : message,
+    );
+    this.emit(RoomEvent.ChatReactionsChanged);
   }
 
   #send(payload: PeerSignal | Busy | RecoverySignal) {
