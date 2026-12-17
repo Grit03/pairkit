@@ -21,7 +21,7 @@
     "lint:fix": "oxlint --fix && oxfmt --write",
     "typecheck": "tsc --noEmit",
     "server": "npm --prefix server start",
-    "test": "npm --prefix server test"
+    "test": "node --test tests/*.test.ts && npm --prefix server test"
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",

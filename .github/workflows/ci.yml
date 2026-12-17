@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # lint only reads root config; tests only import server code.
+          # The call-state tests use Node directly. Only server tests need dependencies.
           - task: lint
             root: true
             server: false

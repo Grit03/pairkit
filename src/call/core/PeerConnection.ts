@@ -134,8 +134,12 @@ export class PeerConnection {
     return this.#screenStream.id;
   }
 
+  get connectionState() {
+    return this.#connection.connectionState;
+  }
+
   get isConnected() {
-    return this.#connection.connectionState === 'connected';
+    return this.connectionState === 'connected';
   }
 
   async receiveSignal(signal: PeerSignal, reply = this.#sendSignal) {

@@ -114,10 +114,6 @@ export class Room extends Emitter<RoomEventCallbacks> {
     return this.#signaling?.isOpen ?? false;
   }
 
-  get isRecovering() {
-    return this.#recoveryTimer !== undefined;
-  }
-
   get disconnectReason() {
     return this.#disconnectReason;
   }
@@ -176,10 +172,9 @@ export class Room extends Emitter<RoomEventCallbacks> {
         this.#signaling = null;
         const participant = this.#remoteParticipant;
         this.#logRecovery('signaling unavailable');
-        if (!participant?.hasConnected)
+        if (!participant || participant.phase === 'joining')
           return this.#disconnect('signaling-lost');
-        if (participant.connectionState !== 'connected')
-          this.#disconnect('network-lost');
+        if (participant.phase !== 'connected') this.#disconnect('network-lost');
       },
     });
   }
@@ -200,8 +195,8 @@ export class Room extends Emitter<RoomEventCallbacks> {
     this.#logRecovery('browser online');
     const participant = this.#remoteParticipant;
     if (
-      participant?.hasConnected &&
-      participant.connectionState !== 'connected'
+      participant?.phase === 'interrupted' ||
+      participant?.phase === 'recovering'
     )
       this.#reconnectSignaling('browser online');
   };
@@ -246,16 +241,16 @@ export class Room extends Emitter<RoomEventCallbacks> {
   }
 
   #handlePeerSocketClosed(participant: RemoteParticipant) {
-    if (!participant.hasConnected) this.#removeRemoteParticipant();
+    if (participant.phase === 'joining') this.#removeRemoteParticipant();
   }
 
   #handlePeerJoined(identity: string, videoCodecs: RTCRtpCodec[]) {
     const participant = this.#remoteParticipant;
-    if (participant?.hasConnected) {
+    if (participant && participant.phase !== 'joining') {
       if (identity !== participant.identity)
         return this.#send({ type: 'busy' });
       // Either socket may have disappeared after the previous offer was sent.
-      if (this.isRecovering) this.#probeForRestart();
+      if (participant.phase === 'recovering') this.#probeForRestart();
       return;
     }
     // Negotiation for a first connection may have been lost. Start it over.
@@ -275,14 +270,15 @@ export class Room extends Emitter<RoomEventCallbacks> {
       onTracksChanged: () => this.emit(RoomEvent.TrackSubscribed, participant),
       onChatReceived: (text) => this.#addChatMessage(text, false),
       onLeft: () => this.#removeRemoteParticipant(),
-      onConnectionStateChanged: (state) => {
+      onConnectionStateChanged: (state, previous) => {
         if (this.#remoteParticipant !== participant) return;
-        if (state === 'connected') {
-          if (this.isRecovering) this.#logRecovery('media recovered');
+        if (participant.phase === 'connected') {
+          if (previous === 'recovering') this.#logRecovery('media recovered');
           this.#clearRecovery();
-        } else if (participant.hasConnected) {
+        } else if (participant.phase !== 'joining') {
           if (!this.#signaling) return this.#disconnect('network-lost');
-          if (state === 'failed') this.#handleMediaFailure();
+          if (participant.phase === 'recovering' && previous !== 'recovering')
+            this.#startRecovery();
         }
         this.emit(RoomEvent.MediaConnectionStateChanged, state, participant);
       },
@@ -292,10 +288,7 @@ export class Room extends Emitter<RoomEventCallbacks> {
     this.emit(RoomEvent.ParticipantConnected, participant);
   }
 
-  #handleMediaFailure() {
-    // ICE can fail again while an unanswered offer waits on a stale socket.
-    // Keep the original deadline so a peer-joined can still resume the call.
-    if (this.isRecovering) return;
+  #startRecovery() {
     this.#recoveryStartedAt = performance.now();
     this.#logRecovery('started');
     this.#recoveryTimer = setTimeout(() => {
